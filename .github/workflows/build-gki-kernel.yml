@@ -127,25 +127,14 @@ jobs:
             bash kernel/xaga/scripts/check-dtb.sh
           ls -la out/dtb/*.dtb out/dtb/*.dtbo
 
-      - name: Build key vendor modules (逐目录)
+      - name: Build vendor modules (full tree, 2 rounds)
         run: |
           export CLANG=/usr/lib/llvm-22 OUT="$PWD/out/gki-device"
-          for d in \
-            drivers/misc/mediatek/aee \
-            drivers/soc/mediatek \
-            drivers/rpmsg \
-            drivers/gpu/mediatek/gpueb \
-            drivers/misc/mediatek/mcupm/v3 \
-            drivers/soc/mediatek/devapc \
-            drivers/clk/mediatek \
-            drivers/misc/mediatek/hwccf \
-            drivers/tee/teei/520 \
-            drivers/watchdog \
-            drivers/misc/mediatek/pinctrl; do
-            echo "=== vendor: $d ==="
-            JOBS="$(nproc)" bash kernel/xaga/scripts/build-vendor-one.sh "$d" \
-              || echo "WARN: $d failed (non-fatal)"
-          done
+          # 全量逐目录构建（build-vendor.sh）：
+          #   第 1 轮 KBUILD_MODPOST_WARN=1 保产物、允许缺符号；
+          #   第 2 轮严格校验依赖闭包。
+          ROUNDS=2 PAR="$(nproc)" JOBS=4 \
+            bash kernel/xaga/scripts/build-vendor.sh || echo "vendor build had failures (see logs/vendor)"
           echo "vendor .ko count:"
           find kernel/kernel_device_modules-6.12 -name '*.ko' | wc -l
 
@@ -184,6 +173,8 @@ jobs:
             cp out/gki-device/module-pool-audit.json artifacts/ 2>/dev/null || true
             cp out/gki-device/module-pool-manifest.json artifacts/ 2>/dev/null || true
           fi
+          # vendor 构建日志（诊断失败目录用）
+          [ -d logs/vendor ] && tar -czf artifacts/vendor-build-logs.tar.gz -C logs vendor || true
           (cd artifacts && sha256sum * > SHA256SUMS)
           ls -la artifacts
 
