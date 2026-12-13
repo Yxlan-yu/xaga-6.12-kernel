@@ -197,14 +197,11 @@ jobs:
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: gki-6.12.58-build${{ github.run_number }}
+          NOTES: "ACK ${{ env.ACK_TAG }}. Clang ${{ env.CLANG_VER }}, Rust ${{ env.RUST_VER }}. Image + DTB/DTBO + module pool + audits."
         run: |
-          tag="gki-6.12.58-build${{ github.run_number }}"
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "release $tag exists; uploading assets"
-            gh release upload "$tag" artifacts/* --repo "$GITHUB_REPOSITORY" --clobber
-          else
-            gh release create "$tag" artifacts/* \
-              --repo "$GITHUB_REPOSITORY" \
-              --title "GKI 6.12.58 build ${{ github.run_number }}" \
-              --notes "ACK $ACK_TAG ($ACK_REV). Clang $CLANG_VER, Rust $RUST_VER. Job: ${{ inputs.job }}. Artifacts: Image-gki-device (+reference), Module.symvers, DTB/DTBO, core CRC audit, optional vendor modules." \
-          fi
+          gh release create "$TAG" artifacts/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "$TAG" --notes "$NOTES" || \
+          { echo "create failed (maybe exists); uploading assets"; \
+            gh release upload "$TAG" artifacts/* --repo "$GITHUB_REPOSITORY" --clobber; }
