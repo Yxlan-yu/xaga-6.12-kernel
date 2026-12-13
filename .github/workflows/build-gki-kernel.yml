@@ -1,0 +1,152 @@
+name: Build GKI kernel (xaga 6.12)
+
+# 在 GitHub Actions 上构建 BkaNeko xaga-6.12-kernel：
+#   - GKI reference（官方 ACK android16-6.12 / 6.12.58 / KMI6）
+#   - 设备侧内核（带厂商 Kconfig）+ 核心 CRC 审计
+# 产物自动发到 Release。手动触发：workflow_dispatch。
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: '构建目标'
+        type: choice
+        options: [both, reference, device]
+        default: both
+
+env:
+  CLANG_VER: '22.1.8'
+  RUST_VER: '1.82.0'
+  ACK_TAG: 'android16-6.12-2025-12_r1'
+  ACK_REV: '67fe3c9df146f5752b3cd5c69c8e0460221a8018'
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 480
+    steps:
+      - name: Checkout xaga-6.12-kernel
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Checkout ACK kernel/common @ ${{ env.ACK_TAG }}
+        run: |
+          git clone --depth=1 --branch "$ACK_TAG" \
+            https://android.googlesource.com/kernel/common kernel-6.12
+          got=$(git -C kernel-6.12 rev-parse HEAD)
+          if [ "$got" != "$ACK_REV" ]; then
+            echo "ACK revision mismatch: got $got want $ACK_REV" >&2
+            exit 1
+          fi
+          echo "ACK kernel at $got"
+
+      - name: Install host packages
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
+            build-essential bc bison flex libssl-dev libelf-dev \
+            python3 python3-pip lz4 cpio rsync \
+            libclang1-19 libclang-19-dev \
+            curl wget xz-utils
+
+      - name: Install LLVM ${{ env.CLANG_VER }}
+        run: |
+          set -e
+          want="clang version $CLANG_VER"
+          # 1) 系统/apt.llvm.org 装的 /usr/lib/llvm-22
+          if [ -x /usr/lib/llvm-22/bin/clang ] && \
+             /usr/lib/llvm-22/bin/clang --version | head -1 | grep -qF "$want"; then
+            echo "using system /usr/lib/llvm-22"; exit 0
+          fi
+          # 2) apt.llvm.org
+          if ! command -v clang-22 >/dev/null; then
+            wget -q https://apt.llvm.org/llvm.sh -O /tmp/llvm.sh || true
+            if [ -f /tmp/llvm.sh ]; then
+              chmod +x /tmp/llvm.sh
+              sudo bash /tmp/llvm.sh 22 >/dev/null 2>&1 || true
+            fi
+          fi
+          if [ -x /usr/lib/llvm-22/bin/clang ] && \
+             /usr/lib/llvm-22/bin/clang --version | head -1 | grep -qF "$want"; then
+            echo "using apt.llvm.org /usr/lib/llvm-22"; exit 0
+          fi
+          # 3) LLVM 官方 tarball fallback
+          for plat in x86_64-linux-gnu-ubuntu-24.04 x86_64-linux-gnu-ubuntu-22.04 x86_64-linux-gnu-ubuntu-20.04; do
+            url="https://github.com/llvm/llvm-project/releases/download/llvmorg-$CLANG_VER/clang+llvm-$CLANG_VER-$plat.tar.xz"
+            echo "trying $url"
+            if wget -q --spider "$url"; then
+              wget -q "$url" -O /tmp/llvm.tar.xz
+              sudo mkdir -p /usr/lib/llvm-22
+              sudo tar -xJf /tmp/llvm.tar.xz -C /usr/lib/llvm-22 --strip-components=1
+              break
+            fi
+          done
+          /usr/lib/llvm-22/bin/clang --version | head -1 | grep -qF "$want" || {
+            echo "failed to install $want" >&2; exit 1; }
+          echo "using tarball /usr/lib/llvm-22"
+
+      - name: Install Rust ${{ env.RUST_VER }}
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
+            sh -s -- -y --default-toolchain "$RUST_VER" --profile minimal
+          source "$HOME/.cargo/env"
+          rustup component add rust-src --toolchain "$RUST_VER"
+          "$HOME/.rustup/toolchains/$RUST_VER-x86_64-unknown-linux-gnu/bin/rustc" --version
+
+      - name: Fetch pinned host tools (bindgen / STG)
+        run: python3 kernel/xaga/scripts/setup-gki-host-tools.py
+
+      - name: Build GKI reference
+        if: inputs.job == 'both' || inputs.job == 'reference'
+        run: |
+          export CLANG=/usr/lib/llvm-22
+          bash kernel/xaga/scripts/gki-reference.sh config
+          JOBS="$(nproc)" bash kernel/xaga/scripts/gki-reference.sh build
+          ls -la out/gki-reference/arch/arm64/boot/Image
+
+      - name: Build device kernel + core CRC audit
+        if: inputs.job == 'both' || inputs.job == 'device'
+        run: |
+          export CLANG=/usr/lib/llvm-22
+          if [ ! -f out/gki-reference/.config ]; then
+            bash kernel/xaga/scripts/gki-reference.sh config
+            JOBS="$(nproc)" bash kernel/xaga/scripts/gki-reference.sh build
+          fi
+          JOBS="$(nproc)" bash kernel/xaga/scripts/gki-device-build.sh
+          ls -la out/gki-device/arch/arm64/boot/Image
+          cat out/gki-device/core-crc-audit.json
+
+      - name: Pack artifacts
+        run: |
+          mkdir -p artifacts
+          [ -f out/gki-reference/arch/arm64/boot/Image ] && \
+            cp out/gki-reference/arch/arm64/boot/Image artifacts/Image-gki-reference
+          [ -f out/gki-device/arch/arm64/boot/Image ] && \
+            cp out/gki-device/arch/arm64/boot/Image artifacts/Image-gki-device
+          [ -f out/gki-device/Module.symvers ] && \
+            cp out/gki-device/Module.symvers artifacts/Module.symvers
+          [ -f out/gki-device/core-crc-audit.json ] && \
+            cp out/gki-device/core-crc-audit.json artifacts/
+          [ -f out/gki-device/core-config-differences.json ] && \
+            cp out/gki-device/core-config-differences.json artifacts/
+          (cd artifacts && sha256sum * > SHA256SUMS)
+          ls -la artifacts
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: xaga-6.12-gki-${{ github.run_number }}
+          path: artifacts/
+          retention-days: 30
+
+      - name: Create release
+        if: github.event_name == 'workflow_dispatch' && inputs.job != 'reference'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="gki-6.12.58-${{ github.run_number }}"
+          gh release create "$tag" artifacts/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "GKI 6.12.58 build ${{ github.run_number }}" \
+            --notes "ACK $ACK_TAG ($ACK_REV). Clang $CLANG_VER, Rust $RUST_VER. Artifacts: Image-gki-device (+reference), Module.symvers, core CRC audit." \
+            || echo "release $tag already exists"
