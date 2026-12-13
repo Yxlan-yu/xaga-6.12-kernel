@@ -139,7 +139,9 @@ jobs:
             drivers/soc/mediatek/devapc \
             drivers/clk/mediatek \
             drivers/misc/mediatek/hwccf \
-            drivers/tee/teei/520; do
+            drivers/tee/teei/520 \
+            drivers/watchdog \
+            drivers/misc/mediatek/pinctrl; do
             echo "=== vendor: $d ==="
             JOBS="$(nproc)" bash kernel/xaga/scripts/build-vendor-one.sh "$d" \
               || echo "WARN: $d failed (non-fatal)"
@@ -150,16 +152,11 @@ jobs:
       - name: Collect module pool (symbol/vermagic filtered)
         run: |
           export CLANG=/usr/lib/llvm-22
-          # 先用完整 release profile；缺模块则退回"当前构建出的全部模块"
-          if ! python3 kernel/xaga/scripts/collect-gki-modules.py \
+          # 只编了关键目录，收集当前构建出的全部匹配模块（不做 473 完整 profile 校验）
+          # 注意：此脚本仍强制检查已配置的 watchdog 必须存在（boot pool 完整性护栏）
+          python3 kernel/xaga/scripts/collect-gki-modules.py \
             --out out/gki-device --pool out/gki-device/vb-modules \
-            --module-list kernel/xaga/scripts/modules-release-candidates.txt \
-            --prefer-external-camera; then
-            echo "full profile unavailable; collecting built modules without module-list"
-            python3 kernel/xaga/scripts/collect-gki-modules.py \
-              --out out/gki-device --pool out/gki-device/vb-modules \
-              --prefer-external-camera
-          fi
+            --prefer-external-camera
           python3 kernel/xaga/scripts/audit-modules.py \
             out/gki-device/vb-modules out/gki-device/Module.symvers \
             --report out/gki-device/module-pool-audit.json
