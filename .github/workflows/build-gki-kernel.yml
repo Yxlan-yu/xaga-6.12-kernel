@@ -94,11 +94,13 @@ jobs:
           rustup component add rust-src --toolchain "$RUST_VER"
           "$HOME/.rustup/toolchains/$RUST_VER-x86_64-unknown-linux-gnu/bin/rustc" --version
 
+      - name: Install Python deps (elftools)
+        run: pip3 install --break-system-packages pyelftools
+
       - name: Fetch pinned host tools (bindgen / STG)
         run: python3 kernel/xaga/scripts/setup-gki-host-tools.py
 
       - name: Build GKI reference
-        if: inputs.job == 'both' || inputs.job == 'reference'
         run: |
           export CLANG=/usr/lib/llvm-22
           bash kernel/xaga/scripts/gki-reference.sh config
@@ -106,7 +108,6 @@ jobs:
           ls -la out/gki-reference/arch/arm64/boot/Image
 
       - name: Build device kernel + core CRC audit
-        if: inputs.job == 'both' || inputs.job == 'device'
         run: |
           export CLANG=/usr/lib/llvm-22
           if [ ! -f out/gki-reference/.config ]; then
@@ -118,7 +119,6 @@ jobs:
           cat out/gki-device/core-crc-audit.json
 
       - name: Build DTB + DTBO (base dtb + xaga overlay)
-        if: inputs.job != 'reference'
         run: |
           export CLANG=/usr/lib/llvm-22
           OUT="$PWD/out/dtb" KBOUT="$PWD/out/gki-device" \
@@ -128,7 +128,6 @@ jobs:
           ls -la out/dtb/*.dtb out/dtb/*.dtbo
 
       - name: Build key vendor modules (逐目录)
-        if: inputs.job == 'full'
         run: |
           export CLANG=/usr/lib/llvm-22 OUT="$PWD/out/gki-device"
           for d in \
@@ -149,17 +148,22 @@ jobs:
           find kernel/kernel_device_modules-6.12 -name '*.ko' | wc -l
 
       - name: Collect module pool (symbol/vermagic filtered)
-        if: inputs.job == 'full'
         run: |
           export CLANG=/usr/lib/llvm-22
-          python3 kernel/xaga/scripts/collect-gki-modules.py \
+          # 先用完整 release profile；缺模块则退回"当前构建出的全部模块"
+          if ! python3 kernel/xaga/scripts/collect-gki-modules.py \
             --out out/gki-device --pool out/gki-device/vb-modules \
             --module-list kernel/xaga/scripts/modules-release-candidates.txt \
-            --prefer-external-camera || echo "WARN: full release profile unavailable; collecting without module-list"
+            --prefer-external-camera; then
+            echo "full profile unavailable; collecting built modules without module-list"
+            python3 kernel/xaga/scripts/collect-gki-modules.py \
+              --out out/gki-device --pool out/gki-device/vb-modules \
+              --prefer-external-camera
+          fi
           python3 kernel/xaga/scripts/audit-modules.py \
             out/gki-device/vb-modules out/gki-device/Module.symvers \
-            --report out/gki-device/module-pool-audit.json || echo "WARN: pool audit reported issues"
-          ls out/gki-device/vb-modules/*.ko 2>/dev/null | wc -l
+            --report out/gki-device/module-pool-audit.json
+          echo "module pool count: $(ls out/gki-device/vb-modules/*.ko 2>/dev/null | wc -l)"
 
       - name: Pack artifacts
         run: |
@@ -194,7 +198,6 @@ jobs:
           retention-days: 30
 
       - name: Create release
-        if: github.event_name == 'workflow_dispatch' && inputs.job != 'reference'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -207,5 +210,4 @@ jobs:
               --repo "$GITHUB_REPOSITORY" \
               --title "GKI 6.12.58 build ${{ github.run_number }}" \
               --notes "ACK $ACK_TAG ($ACK_REV). Clang $CLANG_VER, Rust $RUST_VER. Job: ${{ inputs.job }}. Artifacts: Image-gki-device (+reference), Module.symvers, DTB/DTBO, core CRC audit, optional vendor modules." \
-              --verify-tag
           fi
