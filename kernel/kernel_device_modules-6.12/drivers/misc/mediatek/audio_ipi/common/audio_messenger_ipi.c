@@ -64,25 +64,6 @@ static void audio_ipi_msg_dispatcher(int id, void *data, unsigned int len);
  * driver's task/queue indices intact and translate only the wire header.
  */
 static bool mt6895_legacy_tasks;
-static bool xaga_tasks;
-
-unsigned int audio_ipi_hal_count(void)
-{
-	return xaga_tasks ? 32 : TASK_SCENE_SIZE;
-}
-
-/* The Xaga HAL and DSP reserve 26 for the spatializer. */
-unsigned int audio_ipi_hal_task(unsigned int task)
-{
-	if (xaga_tasks && task == 9)
-		return TASK_SCENE_AUDPLAYBACK;
-	if (xaga_tasks && task == 26)
-		return TASK_SCENE_SPATIALIZER;
-	if (xaga_tasks && task >= 27 && task <= 31)
-		return TASK_SCENE_AUDIO_CONTROLLER_HIFI3_A + task - 27;
-	return task;
-}
-
 
 static int task_to_firmware(unsigned int task)
 {
@@ -92,9 +73,7 @@ static int task_to_firmware(unsigned int task)
 		return 9;
 	if (task >= TASK_SCENE_AUDIO_CONTROLLER_HIFI3_A &&
 	    task <= TASK_SCENE_AUDIO_CONTROLLER_CM4)
-		return (xaga_tasks ? 27 : 26) + task - TASK_SCENE_AUDIO_CONTROLLER_HIFI3_A;
-	if (xaga_tasks && task == TASK_SCENE_SPATIALIZER)
-		return 26;
+		return 26 + task - TASK_SCENE_AUDIO_CONTROLLER_HIFI3_A;
 	if (task <= TASK_SCENE_BLECALLUL && task != TASK_SCENE_DYNAMIC)
 		return task;
 	return -EOPNOTSUPP;
@@ -104,10 +83,6 @@ static unsigned int task_from_firmware(unsigned int task)
 {
 	if (task == 9)
 		return TASK_SCENE_AUDPLAYBACK;
-	if (xaga_tasks && task == 26)
-		return TASK_SCENE_SPATIALIZER;
-	if (xaga_tasks && task >= 27 && task <= 31)
-		return TASK_SCENE_AUDIO_CONTROLLER_HIFI3_A + task - 27;
 	if (task >= 26 && task <= 30)
 		return TASK_SCENE_AUDIO_CONTROLLER_HIFI3_A + task - 26;
 	return task <= TASK_SCENE_BLECALLUL ? task : TASK_SCENE_INVALID;
@@ -344,7 +319,6 @@ void audio_messenger_ipi_init(void)
 	int i = 0;
 
 	mt6895_legacy_tasks = of_machine_is_compatible("mediatek,MT6895");
-	xaga_tasks = mt6895_legacy_tasks && of_property_present(of_root, "xaga,dt-ver");
 	if (mt6895_legacy_tasks)
 		pr_info("using MT6895 legacy DSP task wire ABI");
 

@@ -732,7 +732,7 @@ static int sc8551_get_property(struct power_supply *psy, enum power_supply_prope
 static int sc8551_power_supply_init(struct sc8551 *chip, struct device *dev, int work_mode)
 {
 	struct power_supply_config psy_cfg = { .drv_data = chip,
-						.fwnode = dev_fwnode(dev), };
+						.of_node = dev->of_node, };
 
 	switch (work_mode) {
 	case SC8551_MASTER:
@@ -886,7 +886,7 @@ static int sc8551_init_irq(struct sc8551 *chip)
 {
 	int ret = 0;
 
-	ret = devm_gpio_request_one(chip->dev, chip->irq_gpio, GPIOF_IN, dev_name(chip->dev));
+	ret = devm_gpio_request(chip->dev, chip->irq_gpio, dev_name(chip->dev));
 	if (ret) {
 		sc_err("%s failed to request gpio\n", chip->log_tag);
 		return ret;

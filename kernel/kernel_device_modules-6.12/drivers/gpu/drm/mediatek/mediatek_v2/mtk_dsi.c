@@ -43,7 +43,6 @@
 #endif
 
 #include "mtk_drm_ddp_comp.h"
-#include "mtk_xaga_probe.h"
 #include "mtk_drm_crtc.h"
 #include "mtk_drm_drv.h"
 #include "mtk_drm_helper.h"
@@ -2645,24 +2644,6 @@ void mtk_dsi_config_null_packet(struct mtk_dsi *dsi, struct mtk_ddp_comp *comp,
 	}
 }
 
-void xaga_probe_dsi(struct mtk_ddp_comp *comp, const char *stage)
-{
-	struct mtk_dsi *dsi;
-	void __iomem *r;
-
-	if (!comp || comp->id != DDP_COMPONENT_DSI0 ||
-	    !of_property_present(of_root, "xaga,dt-ver"))
-		return;
-	dsi = container_of(comp, struct mtk_dsi, ddp_comp);
-	r = dsi->regs;
-	pr_info("XAGA-DRM %s dsi start=%x mode=%x ps=%x size=%x vact=%u vfp=%u hfp=%u pat=%x en=%x irq=%x state=%x\n",
-		stage, readl(r + DSI_START), readl(r + DSI_MODE_CTRL(dsi->driver_data)),
-		readl(r + DSI_PSCTRL(dsi->driver_data)), readl(r + DSI_SIZE_CON(dsi->driver_data)),
-		readl(r + DSI_VACT_NL(dsi->driver_data)), readl(r + DSI_VFP_NL(dsi->driver_data)),
-		readl(r + DSI_HFP_WC(dsi->driver_data)), readl(r + DSI_SELF_PAT_CON0(dsi->driver_data)),
-		readl(r + DSI_INTEN), readl(r + DSI_INTSTA), readl(r + DSI_STATE_DBG6(dsi->driver_data)));
-}
-
 static int mtk_dsi_poweron(struct mtk_dsi *dsi)
 {
 	struct mtk_drm_private *priv = NULL;
@@ -4247,26 +4228,26 @@ static void mtk_dsi_vm_start(struct mtk_dsi *dsi)
  */
 static void mtk_dsi_irq_wake(struct mtk_dsi *dsi)
 {
-	if (dsi->irq > 0 && !xchg(&dsi->irq_enabled, true))
+	if (dsi->irq > 0 && !dsi->irq_enabled) {
 		enable_irq(dsi->irq);
-}
-
-static void mtk_dsi_mask_irq(struct mtk_dsi *dsi)
-{
-	if (dsi->irq > 0 && xchg(&dsi->irq_enabled, false))
-		disable_irq_nosync(dsi->irq);
+		dsi->irq_enabled = true;
+	}
 }
 
 static void mtk_dsi_stop(struct mtk_dsi *dsi)
 {
-	/* Stop delivery before removing the level source. Flush posted writes
-	 * while DSI is still clocked, including the stop-only idle path.
-	 */
-	mtk_dsi_mask_irq(dsi);
 	writel(0, dsi->regs + DSI_START);
 	writel(0, dsi->regs + DSI_INTEN);
 	writel(0, dsi->regs + DSI_INTSTA);
-	readl(dsi->regs + DSI_INTEN);
+
+	/* XAGA-PORT: 关掉中断源之后必须同时屏蔽 line，否则下一次 DRM 顶层时钟
+	 * 掉电时 pending 位仍可能把 level IRQ 拉起来（见 mtk_dsi.h 注释）。
+	 * 用 nosync 版本：stop 可能在原子上下文被调用。
+	 */
+	if (dsi->irq > 0 && dsi->irq_enabled) {
+		disable_irq_nosync(dsi->irq);
+		dsi->irq_enabled = false;
+	}
 }
 
 static void mtk_dsi_set_interrupt_enable(struct mtk_dsi *dsi)
@@ -4984,11 +4965,6 @@ irqreturn_t mtk_dsi_irq_status(int irq, void *dev_id)
 		DDPPR_ERR("%s:%d NULL Pointer\n", __func__, __LINE__);
 		return IRQ_NONE;
 	}
-	/* A level interrupt may already have been dispatched when stop()
-	 * masked the line. Never touch the gated block for that delivery.
-	 */
-	if (irq == dsi->irq && !READ_ONCE(dsi->irq_enabled))
-		return IRQ_HANDLED;
 	comp = &dsi->ddp_comp;
 	if (mtk_drm_top_clk_isr_get(comp) == false) {
 		DDPIRQ("%s, top clk off\n", __func__);
@@ -5463,9 +5439,13 @@ static void mtk_dsi_poweroff(struct mtk_dsi *dsi)
 		 * handler before gating the clocks it needs for register access.
 		 * ULPS completion uses this IRQ earlier in the shutdown path.
 		 */
-		mtk_dsi_mask_irq(dsi);
-		if (dsi->irq > 0)
+		if (dsi->irq > 0) {
+			if (dsi->irq_enabled) {
+				disable_irq_nosync(dsi->irq);
+				dsi->irq_enabled = false;
+			}
 			synchronize_irq(dsi->irq);
+		}
 
 		writel(0, dsi->regs + DSI_INTEN);
 		writel(0, dsi->regs + DSI_INTSTA);
@@ -6930,7 +6910,6 @@ static void mtk_output_dsi_enable(struct mtk_dsi *dsi,
 		mtk_dsi_gce_event_cfg(dsi, &dsi->ddp_comp, NULL);
 
 	if (dsi->output_en) {
-		xaga_probe_dsi(&dsi->ddp_comp, "output-enable");
 		DDPMSG("%s: LK handoff fast path, DSI timing/DSC/panel setup skipped\n",
 		       __func__);
 #ifdef CONFIG_MI_DISP_NOTIFIER
@@ -6994,7 +6973,7 @@ static void mtk_output_dsi_enable(struct mtk_dsi *dsi,
 	if (dsi->panel) {
 		DDP_PROFILE("[PROFILE] %s panel init start\n", __func__);
 		if (((!dsi->doze_enabled && !dsi->pending_switch) || force_lcm_update)
-			&& (drm_panel_prepare(dsi->panel), !dsi->panel->prepared)) {
+			&& drm_panel_prepare(dsi->panel)) {
 			DDPPR_ERR("failed to prepare the panel\n");
 			goto out;
 		}
@@ -7220,7 +7199,7 @@ static void mtk_output_dsi_enable(struct mtk_dsi *dsi,
 		mtk_dsi_start(dsi);
 
 	if (dsi->panel) {
-		if (!dsi->pending_switch && (drm_panel_enable(dsi->panel), !dsi->panel->enabled)) {
+		if (!dsi->pending_switch && drm_panel_enable(dsi->panel)) {
 			DDPPR_ERR("failed to enable the panel\n");
 			goto err_dsi_power_off;
 		}
@@ -7463,7 +7442,7 @@ static void mtk_output_dsi_disable(struct mtk_dsi *dsi, struct cmdq_pkt *cmdq_ha
 #ifdef CONFIG_MI_DISP_ESD_CHECK
 		mi_disp_err_flag_esd_check_switch(&dsi->ddp_comp.mtk_crtc->base, false);
 #endif
-		if ((drm_panel_disable(dsi->panel), dsi->panel->enabled)) {
+		if (drm_panel_disable(dsi->panel)) {
 			DRM_ERROR("failed to disable the panel\n");
 			return;
 		}
@@ -7550,7 +7529,7 @@ SKIP_WAIT_FRAME_DONE:
 
 				CRTC_MMP_MARK(crtc_idx, dsi_suspend, 2, 2);
 			}
-			if ((drm_panel_unprepare(dsi->panel), dsi->panel->prepared))
+			if (drm_panel_unprepare(dsi->panel))
 				DRM_ERROR("failed to unprepare the panel\n");
 #ifdef CONFIG_MI_DISP
 				else {
@@ -19314,10 +19293,12 @@ static const struct mtk_dsi_driver_data mt6895_dsi_driver_data = {
 	 * keep_hs_eotp: without it the controller sets DIS_EOT and never sends
 	 * EoT packets, so the panel cannot delimit HS packets and shows a
 	 * blank white field instead of the expected image.
+	 * max_vfp is left at the tree's default: the fastest L16 idle mode
+	 * uses VFP 3620, well inside 0xffe, so there is no evidence this SoC
+	 * accepts a wider field.
 	 */
 	.keep_hs_eotp = true,
-	/* MT6895 has a 13-bit VFP field. L16 needs 5141 lines at 30 Hz. */
-	.max_vfp = 0x1ffe,
+	.max_vfp = 0xffe,
 	.mmclk_by_datarate = mtk_dsi_set_mmclk_by_datarate_V2,
 };
 
@@ -19807,11 +19788,9 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 
 	/* Only access registers after the LK handoff acquired both clocks. */
 	if (engine_on && digital_on) {
-		xaga_probe_dsi(&dsi->ddp_comp, "lk");
 		writel(0xc00, dsi->regs + DSI_SELF_PAT_CON0(dsi->driver_data));
-		writel(0, dsi->regs + DSI_INTEN);
 		writel(0, dsi->regs + DSI_INTSTA);
-		readl(dsi->regs + DSI_INTEN);
+		writel(0, dsi->regs + DSI_INTEN);
 	}
 
 	init_waitqueue_head(&dsi->irq_wait_queue);
@@ -19924,7 +19903,7 @@ static void mtk_dsi_remove(struct platform_device *pdev)
 	mipi_dsi_host_unregister(&dsi->host);
 
 	mtk_ddp_comp_pm_disable(&dsi->ddp_comp);
-	timer_delete_sync(&hrt_issue_timer);
+	del_timer_sync(&hrt_issue_timer);
 
 #if defined(CONFIG_VIS_DISPLAY_V2_D2)
 	if (is_mi_dev_support_nova()) {
@@ -20655,7 +20634,7 @@ int Panel_Master_dsi_config_entry(struct drm_crtc *crtc,
 			name, config_value);
 	} else if (!strcmp(name, "PM_DRIVER_IC_RESET") && (!config_value)) {
 		if (dsi->panel) {
-			if ((drm_panel_prepare(dsi->panel), !dsi->panel->prepared))
+			if (drm_panel_prepare(dsi->panel))
 				DDPPR_ERR("failed to enable the panel\n");
 		}
 	}

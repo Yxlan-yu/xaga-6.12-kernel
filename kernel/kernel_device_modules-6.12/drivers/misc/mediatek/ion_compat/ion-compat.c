@@ -861,4 +861,4 @@ static void __exit cannon_ion_exit(void)
 module_exit(cannon_ion_exit);
 MODULE_DESCRIPTION("MTK legacy ION handle compatibility over DMA heaps (xaga)");
 MODULE_LICENSE("GPL");
-MODULE_IMPORT_NS("DMA_BUF");
+MODULE_IMPORT_NS(DMA_BUF);

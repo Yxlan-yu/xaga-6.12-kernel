@@ -38,7 +38,6 @@
 
 #include "mtk_drm_arr.h"
 #include "mtk_drm_drv.h"
-#include "mtk_xaga_probe.h"
 #include "mtk_drm_crtc.h"
 #include "mtk_drm_ddp.h"
 #include "mtk_drm_ddp_comp.h"
@@ -465,8 +464,6 @@ static void mtk_drm_crtc_destroy(struct drm_crtc *crtc)
 
 	mtk_disp_mutex_put(mtk_crtc->mutex[0]);
 
-	wakeup_source_unregister(mtk_crtc->wk_lock);
-	vfree(mtk_crtc->wk_lock_name);
 	vfree(mtk_crtc->linetime);
 	mtk_crtc->linetime = NULL;
 
@@ -13428,8 +13425,6 @@ static void ddp_cmdq_cb(struct cmdq_cb_data data)
 	mtk_disp_cksm_update(mtk_crtc, &dsc_cksm_info);
 
 	id = drm_crtc_index(crtc);
-	if (!id && priv->data->mmsys_id == MMSYS_MT6895)
-		pr_info_once("XAGA-DRM first-callback err=%d\n", data.err);
 
 	if (cb_data->is_retrig) {
 		CRTC_MMP_MARK(id, retrig_cfg, 0, cb_data->pres_fence_idx);
@@ -19081,24 +19076,6 @@ void mtk_drm_crtc_init_para(struct drm_crtc *crtc)
 	mtk_crtc->mml_cfg_pq = NULL;
 }
 
-static void xaga_probe_path(struct mtk_drm_crtc *c, const char *stage)
-{
-	struct mtk_ddp_comp *comp;
-	int i, j;
-
-	if (drm_crtc_index(&c->base) || !of_property_present(of_root, "xaga,dt-ver"))
-		return;
-	xaga_probe_dsi(mtk_ddp_comp_request_output(c), stage);
-	for_each_comp_in_cur_crtc_path(comp, c, i, j)
-		if (comp && mtk_ddp_comp_get_type(comp->id) == MTK_DISP_OVL)
-			xaga_probe_ovl(comp, stage);
-	if (c->is_dual_pipe) {
-		for_each_comp_in_dual_pipe(comp, c, i, j)
-			if (comp && mtk_ddp_comp_get_type(comp->id) == MTK_DISP_OVL)
-				xaga_probe_ovl(comp, stage);
-	}
-}
-
 static int mtk_crtc_first_enable_ddp_config(struct mtk_drm_crtc *mtk_crtc)
 {
 	struct drm_crtc *crtc = &mtk_crtc->base;
@@ -19112,7 +19089,6 @@ static int mtk_crtc_first_enable_ddp_config(struct mtk_drm_crtc *mtk_crtc)
 	unsigned int cmp_id = DDP_COMPONENT_ID_MAX;
 	unsigned int comp_idx;
 
-	xaga_probe_path(mtk_crtc, "before-config");
 	output_comp = mtk_ddp_comp_request_output(mtk_crtc);
 
 	cfg.w = crtc->mode.hdisplay;
@@ -19513,16 +19489,7 @@ static int mtk_crtc_first_enable_ddp_config(struct mtk_drm_crtc *mtk_crtc)
 			readl(output_comp->regs + 0x400));
 	}
 
-	if (!drm_crtc_index(crtc) && of_property_present(of_root, "xaga,dt-ver")) {
-		u64 start = ktime_get_ns();
-
-		ret = cmdq_pkt_flush(cmdq_handle);
-		pr_info("XAGA-DRM config ret=%d ns=%llu\n", ret, ktime_get_ns() - start);
-		if (!ret)
-			xaga_probe_path(mtk_crtc, "after-config");
-	} else {
-		cmdq_pkt_flush(cmdq_handle);
-	}
+	cmdq_pkt_flush(cmdq_handle);
 	cmdq_pkt_destroy(cmdq_handle);
 
 	if (mtk_crtc_is_frame_trigger_mode(&mtk_crtc->base)) {
@@ -24634,8 +24601,6 @@ static void mtk_drm_crtc_atomic_flush(struct drm_crtc *crtc,
 	unsigned int fps, mode_idx;
 #endif
 
-	if (!index && priv->data->mmsys_id == MMSYS_MT6895)
-		pr_info_once("XAGA-DRM first-flush %dx%d fps=%d\n", crtc_state->adjusted_mode.hdisplay, crtc_state->adjusted_mode.vdisplay, drm_mode_vrefresh(&crtc_state->adjusted_mode));
 	CRTC_MMP_EVENT_START((int) index, atomic_flush, (unsigned long)crtc_state,
 			(unsigned long)old_crtc_state);
 	if (mtk_crtc->ddp_mode == DDP_NO_USE) {
@@ -26916,7 +26881,8 @@ int mtk_drm_crtc_create(struct drm_device *drm_dev,
 			 drm_crtc_index(&mtk_crtc->base));
 
 		mtk_crtc->wk_lock =
-			wakeup_source_register(NULL, mtk_crtc->wk_lock_name);
+			wakeup_source_create(mtk_crtc->wk_lock_name);
+		wakeup_source_add(mtk_crtc->wk_lock);
 	}
 
 	/* set bpc by panel info */

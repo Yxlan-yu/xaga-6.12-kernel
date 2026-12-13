@@ -1941,10 +1941,9 @@ static void check_charge_data(struct mtk_charger *info)
 		//return;
 	}
 
-	if (!info->load_switch_dev && !of_property_present(of_root, "xaga,dt-ver")) {
+	if (!info->load_switch_dev) {
 		info->load_switch_dev = get_charger_by_name("load_switch");
-		if (!info->load_switch_dev)
-			chr_err("failed to get load switch dev\n");
+		chr_err("failed to get load switch dev\n");
 	}
 
 	if (info->wls_online) {
@@ -3224,13 +3223,13 @@ static void smart_bypass_hold_timer_handler_work(struct work_struct *work){
 }
 
 
-static void smart_bypass_hold_timer_handler(struct alarm *alarm, ktime_t now)
+static enum alarmtimer_restart smart_bypass_hold_timer_handler(struct alarm *alarm, ktime_t now)
 {
 	struct mtk_charger *info = container_of(alarm, struct mtk_charger, smart_bypass_hold_timer);
 
 	schedule_work(&info->smart_bypass_hold_timer_handler_work);
 
-	return;
+	return ALARMTIMER_NORESTART;
 }
 
 static void smart_chg_handle_bypass_chg(struct mtk_charger *info)
@@ -3936,13 +3935,13 @@ static void dfx_report_det_work_func(struct work_struct *work)
 	start_dfx_report_timer(info);
 }
 
-static void dfx_report_timer_handler(struct alarm *alarm, ktime_t now)
+static enum alarmtimer_restart dfx_report_timer_handler(struct alarm *alarm, ktime_t now)
 {
 	struct mtk_charger *info = container_of(alarm, struct mtk_charger, dfx_report_timer);
 
 	cancel_delayed_work(&info->dfx_report_det_work);
 	schedule_delayed_work(&info->dfx_report_det_work, msecs_to_jiffies(1000));
-	return;
+	return ALARMTIMER_NORESTART;
 }
 
 void restart_chg_slidedata_report_timer(struct mtk_charger *info)
@@ -3992,17 +3991,17 @@ static void chg_slidedata_report_work_func(struct work_struct *work)
 	restart_chg_slidedata_report_timer(info);
 }
 
-static void chg_slidedata_report_timer_handler(struct alarm *alarm, ktime_t now)
+static enum alarmtimer_restart chg_slidedata_report_timer_handler(struct alarm *alarm, ktime_t now)
 {
 	struct mtk_charger *info = container_of(alarm, struct mtk_charger, chg_slidedata_report_timer);
 
 	if (info == NULL) {
 		mca_log_err("info is NULL\n");
-		return;
+		return ALARMTIMER_NORESTART;
 	}
 	cancel_delayed_work(&info->chg_slidedata_report_det_work);
 	schedule_delayed_work(&info->chg_slidedata_report_det_work, 0);
-	return;
+	return ALARMTIMER_NORESTART;
 }
 
 int step_jeita_init(struct mtk_charger *info, struct device *dev)
@@ -4281,7 +4280,7 @@ int step_jeita_init(struct mtk_charger *info, struct device *dev)
 	if (!gpio_is_valid(info->burn_control_gpio)) {
 		chr_err("failed to parse burn_control_gpio\n");
 	} else {
-		ret = devm_gpio_request_one(&info->pdev->dev, info->burn_control_gpio, GPIOF_OUT_INIT_LOW, "burn_control_gpio");
+		ret = devm_gpio_request(&info->pdev->dev, info->burn_control_gpio, "burn_control_gpio");
 		if (ret)
 			chr_err("Failed to request burn_control_gpio: %d\n", ret);
 	}

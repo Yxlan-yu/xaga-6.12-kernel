@@ -2014,7 +2014,7 @@ static void dump_spmi_pmic_dbg_rg(struct pmif *arb, unsigned int nack_0, unsigne
 static void enable_nack_irq_handler(struct timer_list *t)
 {
 	int err;
-	struct pmif_irq_timer *pmt = timer_container_of(pmt, t, irq_mask_timer);
+	struct pmif_irq_timer *pmt = from_timer(pmt, t, irq_mask_timer);
 	struct pmif *arb = NULL;
 	struct platform_device *irq_pdev = NULL;
 
@@ -2723,12 +2723,11 @@ static int mtk_spmi_probe(struct platform_device *pdev)
 		 * xaga has three vlp_* clocks, not six mandatory muxes.
 		 * This also propagates -EPROBE_DEFER and unwinds partial enables.
 		 */
-		err = devm_clk_bulk_get_all_enabled(&pdev->dev, &clks);
-		if (err < 0) {
+		err = devm_clk_bulk_get_all_enable(&pdev->dev, &clks);
+		if (err) {
 			dev_err_probe(&pdev->dev, err, "Failed to enable PMIF clocks\n");
 			goto err_put_ctrl;
 		}
-		err = 0;
 	}
 #else
 	dev_notice(&pdev->dev, "[PMIF]:no need to get clock at fpga\n");

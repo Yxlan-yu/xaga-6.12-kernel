@@ -5,7 +5,7 @@
 menu "MediaTek SoC drivers"
 	depends on DEVICE_MODULES_ARCH_MEDIATEK || COMPILE_TEST
 
-config DEVICE_MODULES_MTK_DVFSRC
+config MTK_DVFSRC
 	tristate "MediaTek DVFSRC Support"
 	depends on DEVICE_MODULES_ARCH_MEDIATEK
 	select PM_GENERIC_DOMAINS if PM
@@ -140,7 +140,7 @@ config MTK_SOCINFO
 # （把默认 bw/opp 拉到硬件表），必须在 mtk-dvfsrc.ko 之后加载。
 config MTK_DVFSRC_START
 	tristate "MediaTek DVFSRC start helper"
-	depends on DEVICE_MODULES_MTK_DVFSRC
+	depends on MTK_DVFSRC
 	help
 	  Say yes here to build the MediaTek DVFSRC start helper, which pushes
 	  the initial bandwidth/OPP configuration into the DVFSRC hardware once

@@ -34,7 +34,6 @@
 #if IS_ENABLED(CONFIG_MTK_AEE_IPANIC)
 #include <mt-plat/mrdump.h>
 #endif
-#include "ufs_trace_types.h"
 #include "ufs-mediatek.h"
 #include "ufs-mediatek-dbg.h"
 
@@ -1925,13 +1924,13 @@ static void lookup_tracepoints(struct tracepoint *tp, void *ignore)
 
 static void ufs_mtk_scsi_unblock_requests(struct ufs_hba *hba)
 {
-	if (atomic_dec_and_test(&((struct ufs_mtk_host *)ufshcd_get_variant(hba))->scsi_block_reqs_cnt))
+	if (atomic_dec_and_test(&hba->scsi_block_reqs_cnt))
 		scsi_unblock_requests(hba->host);
 }
 
 static void ufs_mtk_scsi_block_requests(struct ufs_hba *hba)
 {
-	if (atomic_inc_return(&((struct ufs_mtk_host *)ufshcd_get_variant(hba))->scsi_block_reqs_cnt) == 1)
+	if (atomic_inc_return(&hba->scsi_block_reqs_cnt) == 1)
 		scsi_block_requests(hba->host);
 }
 

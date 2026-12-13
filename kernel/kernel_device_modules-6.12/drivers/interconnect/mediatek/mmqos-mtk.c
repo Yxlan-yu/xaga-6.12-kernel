@@ -36,9 +36,9 @@
 #include "mtk-mm-monitor-controller.h"
 #include "mmqos-mmup.h"
 
-#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DVFSRC)
+#if IS_ENABLED(CONFIG_MTK_DVFSRC)
 #include "dvfsrc-exp.h"
-#endif /* CONFIG_DEVICE_MODULES_MTK_DVFSRC */
+#endif /* CONFIG_MTK_DVFSRC */
 #include <mtk-smi-dbg.h>
 
 #if IS_ENABLED(CONFIG_MTK_EMI)

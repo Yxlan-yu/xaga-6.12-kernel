@@ -29,7 +29,7 @@ obj-$(CONFIG_MTK_MMDVFS) += mmdvfs/
 obj-$(CONFIG_DEVICE_MODULES_MTK_MMSYS_MUTEX) += mtk-mutex.o
 
 # XAGA-PORT: dvfsrc -- 提供 mtk_dvfsrc_send_request，OSS 删空规则
-obj-$(CONFIG_DEVICE_MODULES_MTK_DVFSRC)	+= mtk-dvfsrc.o
+obj-$(CONFIG_MTK_DVFSRC)	+= mtk-dvfsrc.o
 
 # XAGA-PORT: ipi/mmdvfs -- 规则缺失。mtk_tinysys_ipi.c 导出 mtk_ipi_* (SCP/VCP/SSPM 全栈依赖)，
 # mtk-mmdvfs.c 导出 mmdvfs_* (显示/mmqos 依赖)。

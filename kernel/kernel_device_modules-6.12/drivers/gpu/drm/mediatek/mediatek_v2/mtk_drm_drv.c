@@ -273,7 +273,7 @@ void mtk_aod_scp_ipi_init(struct mtk_aod_scp_cb *cb)
 EXPORT_SYMBOL(mtk_aod_scp_ipi_init);
 
 static ssize_t read_disp_plat_dbg_buf(struct file *filp, struct kobject *kobj,
-	const struct bin_attribute *bin_attr, char *buff, loff_t pos, size_t count)
+	struct bin_attribute *bin_attr, char *buff, loff_t pos, size_t count)
 {
 	ssize_t bytes = 0, ret;
 
@@ -10568,6 +10568,14 @@ static int mtk_drm_kms_init(struct drm_device *drm)
 	int ret, i;
 	u32 condition_num;
 
+	if (mtk_drm_helper_get_opt(private->helper_opt,
+			MTK_DRM_OPT_USE_M4U)) {
+		if (!iommu_present(&platform_bus_type)) {
+			DDPINFO("%s, iommu not ready\n", __func__);
+			return -EPROBE_DEFER;
+		}
+	}
+
 	DDPINFO("%s+\n", __func__);
 
 	pdev = of_find_device_by_node(private->mutex_node);
@@ -10719,12 +10727,6 @@ static int mtk_drm_kms_init(struct drm_device *drm)
 	}
 
 	private->dma_dev = &pdev->dev;
-	if (mtk_drm_helper_get_opt(private->helper_opt, MTK_DRM_OPT_USE_M4U) &&
-	    !device_iommu_mapped(private->dma_dev)) {
-		ret = -EPROBE_DEFER;
-		put_device(&pdev->dev);
-		goto err_component_unbind;
-	}
 
 	/*
 	 * Configure the DMA segment size to make sure we get contiguous IOVA
@@ -11935,62 +11937,8 @@ EXPORT_SYMBOL(mtk_drm_compat_ioctl);
 #define mtk_drm_compat_ioctl NULL
 #endif
 
-static int xaga_pq_event(struct drm_device *dev, void *data, struct drm_file *file)
-{
-	struct mtk_drm_pq_proxy_ctl *ctl = data;
-	struct drm_crtc *crtc = drm_crtc_from_index(dev, 0);
-
-	if (!crtc || !to_mtk_crtc(crtc)->pq_data)
-		return -ENODEV;
-	ctl->crtc_id = crtc->base.id;
-	return mtk_drm_ioctl_pq_proxy(dev, ctl, file);
-}
-
 static long mtk_drm_unlocked_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 {
-	if ((cmd == XAGA_CCORR_SET || cmd == XAGA_CCORR_IRQ) &&
-	    of_machine_is_compatible("mediatek,MT6895") &&
-	    of_property_present(of_root, "xaga,dt-ver"))
-		return drm_ioctl_kernel(file, cmd == XAGA_CCORR_SET ?
-			mtk_xaga_ccorr_ioctl : mtk_xaga_ccorr_irq, (void *)arg, 0);
-
-	if ((cmd == XAGA_C3D_BINS || cmd == XAGA_C3D_IRQ ||
-	     cmd == XAGA_C3D_EVENT || cmd == XAGA_C3D_LUT ||
-	     cmd == XAGA_C3D_BYPASS) &&
-	    of_machine_is_compatible("mediatek,MT6895") &&
-	    of_property_present(of_root, "xaga,dt-ver")) {
-		struct xaga_c3d_request req = { cmd, (void __user *)arg };
-
-		return drm_ioctl_kernel(file, mtk_xaga_c3d_ioctl, &req, 0);
-	}
-
-	if ((cmd == DRM_IOWR(DRM_COMMAND_BASE + 0x21, int) ||
-	     cmd == DRM_IOWR(DRM_COMMAND_BASE + 0x33, int)) &&
-	    of_machine_is_compatible("mediatek,MT6895") &&
-	    of_property_present(of_root, "xaga,dt-ver")) {
-		struct mtk_drm_pq_proxy_ctl ctl = {
-			.size = sizeof(int), .data = (void __user *)arg,
-		};
-
-		if (cmd == DRM_IOWR(DRM_COMMAND_BASE + 0x21, int))
-			ctl.cmd = (MTK_DISP_PQ_CCORR << 16) | PQ_CCORR_EVENTCTL;
-		else
-			ctl.cmd = (MTK_DISP_PQ_AAL << 16) | PQ_AAL_EVENTCTL;
-		return drm_ioctl_kernel(file, xaga_pq_event, &ctl, 0);
-	}
-
-	if (cmd == DRM_IOWR(DRM_COMMAND_BASE + 0x1d, struct DISP_GAMMA_12BIT_LUT_T) &&
-	    of_machine_is_compatible("mediatek,MT6895") &&
-	    of_property_present(of_root, "xaga,dt-ver"))
-		return drm_ioctl_kernel(file, mtk_xaga_gamma_ioctl, (void *)arg, 0);
-
-	if (cmd == _IOC(_IOC_READ | _IOC_WRITE, DRM_IOCTL_BASE,
-			DRM_COMMAND_BASE + DRM_MTK_MML_GEM_SUBMIT,
-			XAGA_MML_SUBMIT_SIZE) &&
-	    of_machine_is_compatible("mediatek,MT6895") &&
-	    of_property_read_bool(of_root, "xaga,dt-ver"))
-		return mtk_xaga_mml_ioctl(file, arg);
-
 	if (_IOC_TYPE(cmd) == DRM_IOCTL_BASE &&
 		DRM_IOCTL_NR(cmd) == DRM_COMMAND_BASE + DRM_MTK_LAYERING_RULE &&
 		_IOC_SIZE(cmd) == sizeof(struct xaga_layering_info) &&
@@ -12031,7 +11979,7 @@ static struct drm_driver mtk_drm_driver = {
 
 	.name = DRIVER_NAME,
 	.desc = DRIVER_DESC,
-
+	.date = DRIVER_DATE,
 	.major = DRIVER_MAJOR,
 	.minor = DRIVER_MINOR,
 };
@@ -14155,6 +14103,6 @@ MODULE_SOFTDEP("pre: panel-serdes-max96789");
 #endif
 MODULE_AUTHOR("YT SHEN <yt.shen@mediatek.com>");
 MODULE_DESCRIPTION("Mediatek SoC DRM driver");
-MODULE_IMPORT_NS("DMA_BUF");
+MODULE_IMPORT_NS(DMA_BUF);
 MODULE_LICENSE("GPL v2");
 

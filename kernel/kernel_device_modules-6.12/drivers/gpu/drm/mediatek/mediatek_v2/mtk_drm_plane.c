@@ -219,7 +219,6 @@ static void mtk_plane_reset(struct drm_plane *plane)
 	plane->state->alpha = DRM_BLEND_ALPHA_OPAQUE;
 	plane->state->pixel_blend_mode = DRM_MODE_BLEND_PIXEL_NONE;
 
-	state->legacy_alpha_con = 1;
 	state->base.plane = plane;
 	state->pending.format = DRM_FORMAT_RGB565;
 }
@@ -258,8 +257,6 @@ mtk_plane_duplicate_state(struct drm_plane *plane)
 	}
 
 	state->base.alpha = old_state->base.alpha;
-	state->legacy_alpha = old_state->legacy_alpha;
-	state->legacy_alpha_con = old_state->legacy_alpha_con;
 
 	if (mtk_drm_helper_get_opt(priv->helper_opt, MTK_DRM_OPT_PROP_INHERITANCE) &&
 		!debug_drm_prop_force_reset) {
@@ -341,25 +338,6 @@ static int mtk_plane_atomic_set_property(struct drm_plane *plane,
 		return -EINVAL;
 	}
 
-	if (mtk_plane->legacy_alpha_prop) {
-		if (property == mtk_plane->legacy_alpha_prop) {
-			if (val > 0xff)
-				return -EINVAL;
-			state->alpha = val * 0x101;
-			plane_state->legacy_alpha = true;
-			plane_state->mtk_prop_change = true;
-			return 0;
-		}
-		if (property == mtk_plane->legacy_alpha_con_prop) {
-			if (val > 1)
-				return -EINVAL;
-			plane_state->legacy_alpha_con = val;
-			plane_state->legacy_alpha = true;
-			plane_state->mtk_prop_change = true;
-			return 0;
-		}
-	}
-
 	for (i = 0; i < PLANE_PROP_MAX; i++) {
 		if (mtk_plane->plane_property[i] == property) {
 			if (!plane_state->mtk_prop_change && val != plane_state->prop_val[i])
@@ -388,17 +366,6 @@ static int mtk_plane_atomic_get_property(struct drm_plane *plane,
 	if (!mtk_plane) {
 		DDPPR_ERR("%s:%d mtk plane is null\n", __func__, __LINE__);
 		return -EINVAL;
-	}
-
-	if (mtk_plane->legacy_alpha_prop) {
-		if (property == mtk_plane->legacy_alpha_prop) {
-			*val = state->alpha >> 8;
-			return 0;
-		}
-		if (property == mtk_plane->legacy_alpha_con_prop) {
-			*val = plane_state->legacy_alpha_con;
-			return 0;
-		}
 	}
 
 	for (i = 0; i < PLANE_PROP_MAX; i++) {
@@ -1027,18 +994,6 @@ int mtk_plane_init(struct drm_device *dev, struct mtk_drm_plane *plane,
 		DRM_ERROR("%s:%d, Create blend property failed!\n",
 			__func__, __LINE__);
 		return err;
-	}
-
-	/* The MT6895 composer supplies an 8-bit alpha and a separate enable. */
-	if (modifiers == xaga_format_modifiers) {
-		plane->legacy_alpha_prop = drm_property_create_range(dev,
-			DRM_MODE_PROP_ATOMIC, "PLANE_PROP_PLANE_ALPHA", 0, 0xff);
-		plane->legacy_alpha_con_prop = drm_property_create_range(dev,
-			DRM_MODE_PROP_ATOMIC, "PLANE_PROP_ALPHA_CON", 0, 1);
-		if (!plane->legacy_alpha_prop || !plane->legacy_alpha_con_prop)
-			return -ENOMEM;
-		drm_object_attach_property(&plane->base.base, plane->legacy_alpha_prop, 0xff);
-		drm_object_attach_property(&plane->base.base, plane->legacy_alpha_con_prop, 1);
 	}
 
 	mtk_plane_attach_property(plane);

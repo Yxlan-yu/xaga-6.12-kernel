@@ -24,7 +24,7 @@ obj-$(CONFIG_DEVICE_MODULES_REGULATOR_MT6315) += mt6315-regulator-vendor.o
 mt6315-regulator-vendor-y := mt6315-regulator.o
 obj-$(CONFIG_REGULATOR_MT6363) += mt6363-regulator.o
 obj-$(CONFIG_REGULATOR_MT6368) += mt6368-regulator.o
-obj-$(CONFIG_DEVICE_MODULES_REGULATOR_RT5133) += rt5133-regulator.o
+obj-$(CONFIG_REGULATOR_RT5133) += rt5133-regulator.o
 # Vendor DVFSRC regulator supplies the display MMCLK voltage requests.
 obj-$(CONFIG_DEVICE_MODULES_REGULATOR_MTK_DVFSRC) += mtk-dvfsrc-regulator.o
 

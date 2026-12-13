@@ -431,7 +431,7 @@ bool cmdq_is_hw_trace_thread(struct mbox_chan *chan)
 {
 	struct cmdq *cmdq = container_of(chan->mbox, typeof(*cmdq), mbox);
 
-	if (!IS_ERR_OR_NULL(cmdq->hw_trace_clt) && chan == cmdq->hw_trace_clt->chan)
+	if (chan == cmdq->hw_trace_clt->chan)
 		return true;
 	return false;
 }
@@ -2559,7 +2559,7 @@ static void cmdq_thread_handle_timeout(struct timer_list *t)
 	cmdq_err("%s is not supported with guest cmdq", __func__);
 	return;
 #endif
-	struct cmdq_thread *thread = timer_container_of(thread, t, timeout);
+	struct cmdq_thread *thread = from_timer(thread, t, timeout);
 	struct cmdq *cmdq = container_of(thread->chan->mbox, struct cmdq, mbox);
 	unsigned long flags;
 	bool empty;
@@ -3832,9 +3832,7 @@ static int cmdq_probe(struct platform_device *pdev)
 	cmdq_util_controller->track_ctrl(cmdq, cmdq->base_pa, false, hwid);
 #endif
 	cmdq->prebuilt_clt = cmdq_mbox_create(&pdev->dev, 0);
-	/* Legacy GCE nodes provide only the prebuilt client. */
-	if (of_count_phandle_with_args(pdev->dev.of_node, "mboxes", "#mbox-cells") > 1)
-		cmdq->hw_trace_clt = cmdq_mbox_create(&pdev->dev, 1);
+	cmdq->hw_trace_clt = cmdq_mbox_create(&pdev->dev, 1);
 	if (cmdq->prebuilt_clt && cmdq->gce_vm && cmdq->hw_trace_built_in) {
 		struct cmdq_thread *thread = (struct cmdq_thread *)cmdq->prebuilt_clt->chan->con_priv;
 
@@ -4423,8 +4421,6 @@ s32 cmdq_mbox_set_hw_id(void *cmdq_mbox)
 		return -EINVAL;
 	cmdq->hwid = (u8)cmdq_util_get_hw_id(cmdq->base_pa);
 	cmdq_util_prebuilt_set_client(cmdq->hwid, cmdq->prebuilt_clt);
-	if (IS_ERR_OR_NULL(cmdq->hw_trace_clt))
-		return PTR_ERR_OR_ZERO(cmdq->hw_trace_clt);
 	ret = cmdq_util_hw_trace_set_client(cmdq->hwid, cmdq->hw_trace_clt);
 	if (ret)
 		return ret;
