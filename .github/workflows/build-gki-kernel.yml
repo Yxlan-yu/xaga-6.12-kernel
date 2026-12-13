@@ -118,12 +118,13 @@ jobs:
           cat out/gki-device/core-crc-audit.json
 
       - name: Build DTB + DTBO (base dtb + xaga overlay)
-        if: inputs.job == 'full' || inputs.job == 'dtb'
+        if: inputs.job != 'reference'
         run: |
           export CLANG=/usr/lib/llvm-22
           OUT="$PWD/out/dtb" KBOUT="$PWD/out/gki-device" \
             bash kernel/xaga/scripts/dtb.sh all
-          bash kernel/xaga/scripts/check-dtb.sh
+          OUT="$PWD/out/dtb" KBOUT="$PWD/out/gki-device" \
+            bash kernel/xaga/scripts/check-dtb.sh
           ls -la out/dtb/*.dtb out/dtb/*.dtbo
 
       - name: Build key vendor modules (逐目录)
