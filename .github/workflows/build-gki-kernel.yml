@@ -138,6 +138,15 @@ jobs:
           echo "vendor .ko count:"
           find kernel/kernel_device_modules-6.12 -name '*.ko' | wc -l
 
+      - name: Remove mutually exclusive variant modules
+        run: |
+          cd kernel/kernel_device_modules-6.12
+          # 变体互斥（17-gki-rebuild / modules-deny）：
+          #   xaga 触摸用 NT36672C，旧实现 GTP1151/ILITEK 不发布（重复导出 tpd_* 符号）
+          #   WLA 调试变体 v1/v2 互斥，denied 全排除（重复导出 wla_* 符号）
+          find . \( -name 'gtp1151.ko' -o -name 'ilitek_i2c.ko' \
+                 -o -name 'wla-v1*.ko' -o -name 'wla-v2*.ko' \) -print -delete
+
       - name: Collect module pool (symbol/vermagic filtered)
         run: |
           export CLANG=/usr/lib/llvm-22
