@@ -7,35 +7,10 @@ import os
 dm, out = map(Path, sys.argv[1:3])
 rel, unused_mmp = sys.argv[3:5]
 current = str((dm / rel).resolve()) + '/'
-series618 = os.environ.get('XAGA_KERNEL_SERIES') == '6.18'
-if series618:
-    # Kbuild 6.18 records paths relative to the external module directory.
-    # Ignore in-place outputs left by older kernel builds.
-    import mmap
-    from functools import lru_cache
-
-    release = (out / 'include/config/kernel.release').read_text().strip()
-    if not release.startswith('6.18.'):
-        raise SystemExit('Unexpected kernel release: ' + release)
-    magic = b'vermagic=' + release.encode() + b' '
-
-    @lru_cache(None)
-    def current_module(provider):
-        try:
-            with open(provider + '.ko', 'rb') as f:
-                with mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as image:
-                    return image.find(magic) >= 0
-        except (FileNotFoundError, ValueError):
-            return False
-
-    paths = list(dm.rglob('Module.symvers')) + list((dm.parents[1] / 'vendor').rglob('Module.symvers'))
-    paths += list((out / 'gpu-support').rglob('Module.symvers'))
-    paths += list((out / 'external-cfg80211').rglob('Module.symvers'))
-else:
-    paths = (list(dm.parent.rglob('Module.symvers'))
-             + list((dm.parents[1] / 'vendor').rglob('Module.symvers'))
-             + list(out.rglob('Module.symvers')))
-    paths = [p for p in paths if p != out / 'Module.symvers']
+paths = (list(dm.parent.rglob('Module.symvers'))
+         + list((dm.parents[1] / 'vendor').rglob('Module.symvers'))
+         + list(out.rglob('Module.symvers')))
+paths = [p for p in paths if p != out / 'Module.symvers']
 config_text = (out / '.config').read_text()
 excluded_variants = []
 if 'CONFIG_MTK_COMBO_CHIP_CONSYS_6895=y\n' in config_text:
@@ -66,14 +41,7 @@ for path in sorted(set(paths), key=lambda p: p.stat().st_mtime_ns, reverse=True)
         provider = provider.removesuffix('.ko')
         if provider == 'vmlinux':
             continue
-        if series618:
-            provider = str((path.parent / provider).resolve())
-            if not current_module(provider):
-                continue
-            parts = line.split('\t')
-            parts[2] = provider
-            line = '\t'.join(parts)
-        elif provider.startswith('/'):
+        if provider.startswith('/'):
             provider = str(Path(provider).resolve())
         if (provider.startswith(current) or any(v in provider for v in excluded_variants) or '/scp/cm4/' in provider or
                 '/mcupm/v1/' in provider or

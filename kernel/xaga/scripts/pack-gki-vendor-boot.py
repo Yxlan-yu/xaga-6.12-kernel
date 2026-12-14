@@ -206,13 +206,13 @@ def main():
     if a.skyward_static_font and len(replacements) != 1:
         p.error('Expected exactly one Skyward font to replace')
     inode += 1
-    chunks = kept + [record('lib/modules', b'', inode, 0o40755)]
+    new_cpio = b''.join(kept) + record('lib/modules', b'', inode, 0o40755)
     for f in sorted(a.modules.iterdir()):
         if not f.is_file() or f.is_symlink():
             raise ValueError(f'Unexpected staged module entry {f}')
         inode += 1
-        chunks.append(record('lib/modules/' + f.name, f.read_bytes(), inode))
-    new_cpio = b''.join(chunks) + record('TRAILER!!!', b'', inode + 1, 0)
+        new_cpio += record('lib/modules/' + f.name, f.read_bytes(), inode)
+    new_cpio += record('TRAILER!!!', b'', inode + 1, 0)
     new_cpio += bytes(align(len(new_cpio), 512) - len(new_cpio))
     preserved = [raw for name, _, _, raw in entries(new_cpio)
                  if not (name == b'lib/modules' or name.startswith(b'lib/modules/'))]

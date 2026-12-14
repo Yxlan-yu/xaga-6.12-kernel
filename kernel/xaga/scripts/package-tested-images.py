@@ -24,23 +24,6 @@ def module(name):
     return result
 
 
-def write_metadata(dest, paths, audit):
-    (dest / 'modules.dep').write_text(''.join(
-        name + '.ko:' + ''.join(' ' + d + '.ko' for d in deps) + '\n'
-        for name, deps in sorted(audit['dependencies'].items())))
-    aliases, softdeps = [], []
-    for f in paths:
-        with f.open('rb') as stream:
-            info = ELFFile(stream).get_section_by_name('.modinfo').data()
-        for entry in info.split(b'\0'):
-            if entry.startswith(b'alias='):
-                aliases.append('alias ' + entry[6:].decode() + ' ' + f.stem)
-            elif entry.startswith(b'softdep='):
-                softdeps.append('softdep ' + f.stem + ' ' + entry[8:].decode())
-    (dest / 'modules.alias').write_text('\n'.join(aliases) + '\n')
-    (dest / 'modules.softdep').write_text('\n'.join(softdeps) + ('\n' if softdeps else ''))
-
-
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--tested-images', type=Path, required=True)
@@ -49,11 +32,7 @@ def main():
     p.add_argument('--stock-dlkm-root', type=Path, required=True)
     p.add_argument('--current-dlkm-size', type=int, required=True)
     p.add_argument('--output', type=Path, required=True)
-    p.add_argument('--cluster-size', type=int, choices=(4096, 65536))
     a = p.parse_args()
-    release = (a.symvers.parent / 'include/config/kernel.release')
-    is618 = release.is_file() and release.read_text().startswith('6.18.')
-    cluster = a.cluster_size or (65536 if is618 else 4096)
     if a.output.exists():
         p.error('output directory must not already exist')
     boot = (a.tested_images / 'boot.img').read_bytes()
@@ -105,13 +84,20 @@ def main():
             shutil.copyfile(f, dest / f.name)
         (dest / 'modules.load').write_bytes(load)
         (dest / 'modules.load.recovery').write_bytes(recovery_load)
-        write_metadata(dest, paths, audit)
-        if is618:
-            if image_files['lib/modules/modules.softdep']:
-                raise ValueError('Unexpected early softdeps')
-            for name in ('modules.dep', 'modules.alias'):
-                if image_files['lib/modules/' + name] != (dest / name).read_bytes():
-                    raise ValueError('vendor_boot metadata mismatch: ' + name)
+        (dest / 'modules.dep').write_text(''.join(
+            name + '.ko:' + ''.join(' ' + d + '.ko' for d in deps) + '\n'
+            for name, deps in sorted(audit['dependencies'].items())))
+        aliases, softdeps = [], []
+        for f in paths:
+            with f.open('rb') as stream:
+                info = ELFFile(stream).get_section_by_name('.modinfo').data()
+            for entry in info.split(b'\0'):
+                if entry.startswith(b'alias='):
+                    aliases.append('alias ' + entry[6:].decode() + ' ' + f.stem)
+                elif entry.startswith(b'softdep='):
+                    softdeps.append('softdep ' + f.stem + ' ' + entry[8:].decode())
+        (dest / 'modules.alias').write_text('\n'.join(aliases) + '\n')
+        (dest / 'modules.softdep').write_text('\n'.join(softdeps) + ('\n' if softdeps else ''))
         # Names used by the existing stock init.insmod.mt6895.cfg.
         compat = {'gpueb.ko': 'mtk_gpueb.ko', 'mali_kbase_mt6895.ko': 'mali_kbase.ko'}
         for alias, target in compat.items():
@@ -125,7 +111,7 @@ def main():
         contexts.write_text('/vendor_dlkm(/.*)? u:object_r:vendor_file:s0\n'
                             '/vendor_dlkm/etc(/.*)? u:object_r:vendor_configs_file:s0\n')
         image = a.output / 'vendor_dlkm.img'
-        subprocess.run(['mkfs.erofs', '-zlz4hc,level=12', f'-C{cluster}', '-b4096', '-T1230768000',
+        subprocess.run(['mkfs.erofs', '-zlz4hc,level=12', '-b4096', '-T1230768000',
                         '--all-root', '--mount-point=/vendor_dlkm',
                         '--file-contexts=' + str(contexts), str(image), str(root)], check=True)
         extracted = work / 'verified'
@@ -134,7 +120,7 @@ def main():
         for f in paths:
             if (extracted / 'lib/modules' / f.name).read_bytes() != f.read_bytes():
                 raise ValueError('EROFS extraction mismatch: ' + f.name)
-        for name in ['modules.load', 'modules.load.recovery', 'modules.dep', 'modules.alias', 'modules.softdep']:
+        for name in ['modules.load', 'modules.dep', 'modules.alias', 'modules.softdep']:
             if (extracted / 'lib/modules' / name).read_bytes() != (dest / name).read_bytes():
                 raise ValueError('EROFS metadata mismatch: ' + name)
         for alias, target in compat.items():
@@ -144,7 +130,7 @@ def main():
         shutil.copyfile(a.tested_images / name, a.output / name)
     sizes = {f.name: f.stat().st_size for f in a.output.glob('*.img')}
     required = (sizes['vendor_dlkm.img'] + 1048575) // 1048576 * 1048576
-    report = dict(erofs_cluster_bytes=cluster, layout='vendor_boot plus full matching vendor_dlkm runtime mirror',
+    report = dict(layout='tested vendor_boot plus full matching vendor_dlkm runtime mirror',
                   modules=len(paths), normal_autoload=len(loaded),
                   optional_not_autoloaded=len(paths) - len(loaded),
                   current_vendor_dlkm_partition_bytes=a.current_dlkm_size,

@@ -18,11 +18,10 @@ def symbols(root):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--kernel', type=Path, help='ACK source used for core symbol filtering')
     args = parser.parse_args()
     ws = Path(__file__).resolve().parents[3]
     dm = ws / 'kernel/kernel_device_modules-6.12'
-    core = symbols(args.kernel or ws / 'kernel-6.12')
+    core = symbols(ws / 'kernel-6.12')
     all_vendor = symbols(dm)
     vendor = all_vendor - core
     aliases = {name: 'DEVICE_MODULES_' + name for name in core
@@ -56,9 +55,6 @@ def main():
             else:
                 row = dict(source=str(path.relative_to(ws)), option=line)
                 (ignored if name in core else unknown).append(row)
-    if args.kernel and not (args.kernel / 'include/trace/hooks/gzvm.h').exists():
-        # Only MT6858 sets ENABLE_TLB_FLUSH_GZVM. ACK 6.18 dropped those hooks.
-        values['MTK_GZVM_VENDOR_HOOKS'] = '# CONFIG_MTK_GZVM_VENDOR_HOOKS is not set'
     values['DEVICE_MODULES_ALLOW_BUILTIN'] = '# CONFIG_DEVICE_MODULES_ALLOW_BUILTIN is not set'
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text('\n'.join(values[n] for n in sorted(values)) + '\n')

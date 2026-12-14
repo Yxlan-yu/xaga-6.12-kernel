@@ -21,7 +21,7 @@ export ARCH=arm64 LLVM=1 LLVM_IAS=1 MTK_PLATFORM=mt6895
 export KCONFIG_EXT_PREFIX="$DM/"
 export DEVICE_MODULES_REL_DIR=../kernel/kernel_device_modules-6.12
 export DEVICE_MODULES_PATH='$(srctree)/../kernel/kernel_device_modules-6.12'
-KM=(flock /tmp/xaga-vendor-build.lock make -C "${KERNEL_SRC:-$WS/kernel/kernel-6.12}" O="$OUT" -j"$JOBS")
+KM=(flock /tmp/xaga-vendor-build.lock make -C "$WS/kernel/kernel-6.12" O="$OUT" -j"$JOBS")
 
 for rel in drivers/gpu/mediatek/gpufreq/v2 drivers/gpu/mediatek/ged drivers/misc/mediatek/mdpm drivers/misc/mediatek/qos; do
   CLANG="$CLANG" JOBS="$JOBS" bash "$WS/kernel/xaga/scripts/build-vendor-one.sh" "$rel"
@@ -47,7 +47,7 @@ python3 "$WS/kernel/xaga/scripts/vendor-symbols.py" "$DM" "$OUT" "$SUPPORT" "$MM
 # Use the release's MT6895 fragments. External CONFIG assignments also need
 # preprocessor definitions because they are absent from the kernel autoconf.h.
 CONFIGS=()
-DEFS=(-D__ANDROID_COMMON_KERNEL__ -Wno-error=missing-prototypes)
+DEFS=(-D__ANDROID_COMMON_KERNEL__)
 while IFS= read -r option; do
   [[ $option =~ ^CONFIG_[A-Z0-9_]+=[ynm]$ ]] || continue
   CONFIGS+=("$option")
@@ -58,22 +58,6 @@ done < <(cat "$A16W/config/fragment/base.fragment" "$A16W/config/fragment/mt6895
 CONFIGS+=(CONFIG_MALI_MIDGARD=m CONFIG_MALI_PLATFORM_NAME=mt6895 CONFIG_MALI_KUTF=n CONFIG_LARGE_PAGE_SUPPORT=y)
 DEFS+=(-DCONFIG_MALI_MIDGARD=1 -DCONFIG_LARGE_PAGE_SUPPORT=1 "-DCONFIG_MALI_PLATFORM_NAME='\"mt6895\"'")
 python3 "$WS/kernel/xaga/scripts/vendor-symbols.py" "$DM" "$OUT" "$MALI" "$MMP_UNUSED" > "$SYMS"
-if [[ -n ${XAGA_CSF_FIRMWARE:-} ]]; then
-  export XAGA_CSF_HEADER="$OUT/xaga-csf.h"
-  python3 - "$XAGA_CSF_FIRMWARE" "$XAGA_CSF_HEADER" <<'PYFW'
-from pathlib import Path
-import hashlib, sys
-data = Path(sys.argv[1]).read_bytes()
-if hashlib.sha256(data).hexdigest() != '9f67b2c3e4886f8d3f51ceac5170d0731bd44cb7c9ae5b094081e95f4028c7f8':
-    raise SystemExit('Expected the Xaga OS4.0.5.0 Mali CSF image')
-with Path(sys.argv[2]).open('w') as h:
-    print('#define XAGA_CSF_BUNDLED 1', file=h)
-    print('static const unsigned char xaga_csf_image[] = {', file=h)
-    for i in range(0, len(data), 16):
-        print(','.join(map(str, data[i:i+16])) + ',', file=h)
-    print('};', file=h)
-PYFW
-fi
 "${KM[@]}" M="$MALI" modules "${CONFIGS[@]}" \
   EXTRA_CFLAGS="${DEFS[*]}" KBUILD_EXTRA_SYMBOLS="$SYMS"
 

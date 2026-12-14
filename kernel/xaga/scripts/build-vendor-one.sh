@@ -5,7 +5,7 @@ set -euo pipefail
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 source "$WS/kernel/xaga/scripts/toolchain.sh"
 DM=$WS/kernel/kernel_device_modules-6.12
-K=${KERNEL_SRC:-$WS/kernel/kernel-6.12}
+K=$WS/kernel/kernel-6.12
 OUT=${OUT:-$WS/out}
 if [ "$(cat "$OUT/.xaga-gki-tools" 2>/dev/null || true)" != "$XAGA_TOOLCHAIN_ID" ]; then
   echo "Build the device core with gki-device-build.sh before vendor modules" >&2
@@ -30,7 +30,7 @@ export DEVICE_MODULES_PATH='$(srctree)/../kernel/kernel_device_modules-6.12'
 
 VENDOR_INC=""
 [ -d "$OUT/vendor-inc" ] && VENDOR_INC="-I$OUT/vendor-inc"
-export KCFLAGS="-Wno-error=missing-prototypes -I$DM/include -I$DM/include/uapi -I$DM -I$DM/drivers/misc/mediatek/include \
+export KCFLAGS="-I$DM/include -I$DM/include/uapi -I$DM -I$DM/drivers/misc/mediatek/include \
  -I$DM/drivers/gpu/drm/mediatek/mediatek_v2 -I$DM/drivers/tee/teei/520/common/include \
  -I$DM/drivers/interconnect/mediatek -I$DM/drivers/misc/mediatek/aee/aed \
  -I$DM/drivers/misc/mediatek/hwccf/include -I$DM/drivers/misc/mediatek/typec/tcpc \
@@ -38,14 +38,6 @@ export KCFLAGS="-Wno-error=missing-prototypes -I$DM/include -I$DM/include/uapi -
  -I$DM/drivers/misc/mediatek/smi -I$DM/drivers/clk/mediatek -I$DM/drivers/memory \
  -I$DM/drivers/soc/mediatek -I$DM/drivers/tee/teei/520/tz_driver/include \
  -I$DM/drivers/tee/teei/520/teei_fp $VENDOR_INC"
-
-# Connectivity provides its own osal.h and must not inherit vendor-inc.
-if [[ ${XAGA_KERNEL_SERIES:-} == 6.18 && $MODULE_DIR == */kernel_modules/connectivity/* ]]; then
-  KCFLAGS="${KCFLAGS%% -I$DM/drivers/interconnect/*}"
-  if [[ $MODULE_DIR == */gen4m ]]; then
-    KCFLAGS+=" -DCONFIG_CFG80211_MODULE=1"
-  fi
-fi
 
 # A kernel-only rebuild changes Module.symvers mtime without changing vendor ABI.
 # Retain vendor exports; validate the packaged modules against the current CRCs.

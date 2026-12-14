@@ -4,7 +4,7 @@ set -euo pipefail
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 source "$WS/kernel/xaga/scripts/toolchain.sh"
 OUT=${OUT:-$WS/out/gki-device}
-K=${KERNEL_SRC:-$WS/kernel-6.12}
+K=$WS/kernel-6.12
 [ "$(cat "$OUT/.xaga-gki-tools")" = "$XAGA_TOOLCHAIN_ID" ] || {
   echo "Build the matching device core first" >&2; exit 1;
 }
