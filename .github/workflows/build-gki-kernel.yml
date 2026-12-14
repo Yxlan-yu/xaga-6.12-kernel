@@ -146,6 +146,10 @@ jobs:
           #   WLA 调试变体 v1/v2 互斥，denied 全排除（重复导出 wla_* 符号）
           find . \( -name 'gtp1151.ko' -o -name 'ilitek_i2c.ko' \
                  -o -name 'wla-v1*.ko' -o -name 'wla-v2*.ko' \) -print -delete
+          # FPSGO v3 未接线（移植手册 TODO #7：fpsgo_*_fp 函数指针完成但从未被调用，
+          # 会造成功耗振荡）且其 provider（perf_ioctl / sched/eas）不在发布集，
+          # 依赖闭包不完整，暂不发布；后续接线后再加入。
+          find . -name 'mtk_fpsgo_v3.ko' -print -delete
 
       - name: Collect module pool (symbol/vermagic filtered)
         run: |
