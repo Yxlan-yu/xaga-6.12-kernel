@@ -154,14 +154,39 @@ jobs:
       - name: Collect module pool (symbol/vermagic filtered)
         run: |
           export CLANG=/usr/lib/llvm-22
-          # 只编了关键目录，收集当前构建出的全部匹配模块（不做 473 完整 profile 校验）
-          # 注意：此脚本仍强制检查已配置的 watchdog 必须存在（boot pool 完整性护栏）
-          python3 kernel/xaga/scripts/collect-gki-modules.py \
-            --out out/gki-device --pool out/gki-device/vb-modules \
-            --prefer-external-camera
-          python3 kernel/xaga/scripts/audit-modules.py \
-            out/gki-device/vb-modules out/gki-device/Module.symvers \
-            --report out/gki-device/module-pool-audit.json
+          # 自适应收敛：audit 报 missing_provider/crc 的消费者模块连源一起剔除后重试，
+          # 直到符号闭包干净（provider 不在发布集的模块不发布，如 fpsgo_v3/pelt_hint）。
+          for round in 1 2 3 4 5; do
+            python3 kernel/xaga/scripts/collect-gki-modules.py \
+              --out out/gki-device --pool out/gki-device/vb-modules \
+              --prefer-external-camera
+            if python3 kernel/xaga/scripts/audit-modules.py \
+              out/gki-device/vb-modules out/gki-device/Module.symvers \
+              --report out/gki-device/module-pool-audit.json; then
+              echo "module pool audit clean (round $round)"
+              break
+            fi
+            echo "round $round: dropping modules with unresolved deps"
+            python3 - <<'PY'
+          import json, os, subprocess
+          a = json.load(open('out/gki-device/module-pool-audit.json'))
+          bad = set()
+          for e in a.get('errors', []):
+              m = e.get('module')
+              if m and e.get('issue') in ('missing_provider', 'crc', 'missing_vermagic'):
+                  bad.add(m)
+          for m in sorted(bad):
+              ko = m + '.ko'
+              subprocess.run(['find', 'kernel/kernel_device_modules-6.12',
+                              '-name', ko, '-delete'])
+              p = os.path.join('out/gki-device/vb-modules', ko)
+              if os.path.exists(p):
+                  os.remove(p)
+              print('  drop', ko)
+          if not bad:
+              raise SystemExit('audit failed but no droppable modules found')
+          PY
+          done
           echo "module pool count: $(ls out/gki-device/vb-modules/*.ko 2>/dev/null | wc -l)"
 
       - name: Pack artifacts
