@@ -209,6 +209,7 @@ jobs:
           echo "stock_rd: $(find stock/vboot/stock_rd | wc -l) entries"
           ls -la stock/vboot/stock_rd/init
           # 3) 打四个镜像（pack-all.sh 全链路：分层+符号闭包+vrt 复算+分区上限）
+          chmod +x kernel/xaga/scripts/mkbootimg.py kernel/xaga/scripts/mkdtimg.py
           OUT="$PWD/out/gki-device" \
           KERNEL_IMAGE="$PWD/out/gki-device/arch/arm64/boot/Image" \
           BOOT_RAMDISK="$PWD/stock/gki_ramdisk.lz4" \
@@ -217,8 +218,8 @@ jobs:
           DTBO="$PWD/out/dtb/xaga.dtbo" \
           IMAGES_OUT="$PWD/out/images" \
           NM=/usr/lib/llvm-22/bin/llvm-nm \
-          MKBOOTIMG="python3 kernel/xaga/scripts/mkbootimg.py" \
-          MKDTIMG="python3 kernel/xaga/scripts/mkdtimg.py" \
+          MKBOOTIMG="$PWD/kernel/xaga/scripts/mkbootimg.py" \
+          MKDTIMG="$PWD/kernel/xaga/scripts/mkdtimg.py" \
             bash kernel/xaga/scripts/pack-all.sh
           ls -la out/images/*.img
 
