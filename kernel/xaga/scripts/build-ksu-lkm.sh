@@ -77,6 +77,42 @@ make -C "$KERNEL_SRC" O="$OUT" M="$ODIR" src="$KSU_KERNEL" \
   CONFIG_KSU=m -j"${JOBS:-$(nproc)}" modules
 [ -f "$ODIR/kernelsu.ko" ] || { echo "kernelsu.ko 未生成" >&2; exit 1; }
 
+# 4.5) 清空 kernelsu.ko 的 __versions 段
+# KernelSU LKM 靠 kallsyms 运行时解析私有符号，不使用 modversion CRC；
+# 其 check_symbol 工具硬性要求 __versions 段 size=0。我们用完整 GKI 输出树编译，
+# 内核开了 CONFIG_BASIC_MODVERSIONS（GKI ABI 合规必需），modpost 会填入 CRC 表。
+# 这里用 llvm-objcopy 以空内容替换该段（不动内核 .config，GKI 合规不受影响），
+# 与官方 ddk 精简 kdir 产生的空 __versions 效果一致。
+echo "== 清空 __versions 段（KSU LKM 要求） =="
+: >"$ODIR/_empty_versions"
+"${CLANG}/bin/llvm-objcopy" --update-section __versions="$ODIR/_empty_versions" \
+  "$ODIR/kernelsu.ko" || true
+# 兜底：直接改 ELF section header 的 sh_size=0（section 保留，check_symbol 能找到）
+python3 - "$ODIR/kernelsu.ko" <<'PY'
+import struct, sys
+p = sys.argv[1]
+d = bytearray(open(p, 'rb').read())
+e_shoff = struct.unpack_from('<Q', d, 0x28)[0]
+e_shentsize = struct.unpack_from('<H', d, 0x3A)[0]
+e_shnum = struct.unpack_from('<H', d, 0x3C)[0]
+e_shstrndx = struct.unpack_from('<H', d, 0x3E)[0]
+shstr = struct.unpack_from('<Q', d, e_shoff + e_shstrndx * e_shentsize + 0x18)[0]
+for i in range(e_shnum):
+    sh = e_shoff + i * e_shentsize
+    noff = struct.unpack_from('<I', d, sh)[0]
+    name = bytes(d[shstr + noff:]).split(b'\0')[0]
+    if name == b'__versions':
+        size = struct.unpack_from('<Q', d, sh + 0x20)[0]
+        if size:
+            struct.pack_into('<Q', d, sh + 0x20, 0)
+            open(p, 'wb').write(d)
+        print(f'  __versions sh_size: {size} -> 0')
+        break
+else:
+    print('  WARNING: __versions section not found')
+PY
+"${CLANG}/bin/llvm-readelf" -S "$ODIR/kernelsu.ko" 2>/dev/null | grep __versions || true
+
 # 5) 校验内核符号引用（check_symbol 检查 ko 里每个内核符号都在 vmlinux）
 echo "== check_symbol 校验符号闭包 =="
 "${CLANG}/bin/clang" "$KSU_KERNEL/tools/check_symbol.c" -o "$ODIR/check_symbol"
