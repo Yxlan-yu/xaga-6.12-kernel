@@ -64,11 +64,15 @@ EOF
 fi
 
 # 4) 外置编译 kernelsu.ko
-export PATH=$CLANG/bin:$PATH ARCH=arm64 LLVM=1 LLVM_IAS=1
+# KernelSU LKM 靠 kallsyms 在运行时解析内核私有符号（path_umount / init_mm /
+# __arm64_sys_close 等），这些符号内核没 EXPORT_SYMBOL → modpost 严格模式会误报
+# undefined。必须 KBUILD_MODPOST_WARN=1 让它们降级为 warning；后续 check_symbol
+# 会逐个核实这些符号确实存在于 vmlinux（真正的闭包校验）。
+export PATH=$CLANG/bin:$PATH ARCH=arm64 LLVM=1 LLVM_IAS=1 KBUILD_MODPOST_WARN=1
 export KCFLAGS="-I$KERNEL_SRC/include -I$OUT/include"
 ODIR=$KSU_SRC/out-xaga-6.12
 mkdir -p "$ODIR"
-echo "== 编译 kernelsu.ko（CONFIG_KSU=m） =="
+echo "== 编译 kernelsu.ko（CONFIG_KSU=m，modpost=warn） =="
 make -C "$KERNEL_SRC" O="$OUT" M="$ODIR" src="$KSU_KERNEL" \
   CONFIG_KSU=m -j"${JOBS:-$(nproc)}" modules
 [ -f "$ODIR/kernelsu.ko" ] || { echo "kernelsu.ko 未生成" >&2; exit 1; }
