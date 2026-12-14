@@ -1,5 +1,8 @@
 name: Build GKI kernel (xaga 6.12)
 
+permissions:
+  contents: write
+
 # 在 GitHub Actions 上构建 BkaNeko xaga-6.12-kernel：
 #   - GKI reference（官方 ACK android16-6.12 / 6.12.58 / KMI6）
 #   - 设备侧内核（带厂商 Kconfig）+ 核心 CRC 审计
