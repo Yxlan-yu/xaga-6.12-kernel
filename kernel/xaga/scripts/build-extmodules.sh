@@ -47,7 +47,7 @@ set -uo pipefail
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 source "$WS/kernel/xaga/scripts/toolchain.sh"
 CLANG=${CLANG:-/usr}          # XAGA-PORT: 宿主工具链优先
-KERNEL=${KERNEL_SRC:-$WS/kernel/kernel-6.12}
+KERNEL=$WS/kernel/kernel-6.12
 DMREL=kernel/kernel_device_modules-6.12
 DM=$WS/$DMREL
 OUT=${OUT:-$WS/out}

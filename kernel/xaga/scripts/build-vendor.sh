@@ -17,7 +17,7 @@ exec 201>/tmp/xaga-vendor-full-build.lock
 flock -n 201 || { echo "Another full vendor build is already running" >&2; exit 75; }
 source "$WS/kernel/xaga/scripts/toolchain.sh"
 DM=$WS/kernel/kernel_device_modules-6.12
-K=${KERNEL_SRC:-$WS/kernel/kernel-6.12}
+K=$WS/kernel/kernel-6.12
 OUT=${OUT:-$WS/out}
 if [ "$(cat "$OUT/.xaga-gki-tools" 2>/dev/null || true)" != "$XAGA_TOOLCHAIN_ID" ]; then
   echo "Build the device core with gki-device-build.sh before vendor modules" >&2
@@ -41,7 +41,7 @@ if [ -f "$WS/kernel/xaga/scripts/vendor-includes.txt" ]; then
   python3 "$WS/kernel/xaga/scripts/make-vendor-incdir.py" "$OUT" >/dev/null 2>&1 || true
   [ -d "$OUT/vendor-inc" ] && VENDOR_INC="-I$OUT/vendor-inc"
 fi
-export KCFLAGS="-Wno-error=missing-prototypes -I$DM/include -I$DM/include/uapi -I$DM -I$DM/drivers/misc/mediatek/include \
+export KCFLAGS="-I$DM/include -I$DM/include/uapi -I$DM -I$DM/drivers/misc/mediatek/include \
  -I$DM/drivers/gpu/drm/mediatek/mediatek_v2 -I$DM/drivers/tee/teei/520/common/include \
  -I$DM/drivers/interconnect/mediatek -I$DM/drivers/misc/mediatek/aee/aed \
  -I$DM/drivers/misc/mediatek/hwccf/include -I$DM/drivers/misc/mediatek/typec/tcpc \
@@ -102,9 +102,6 @@ import sys, re
 ds = [l.strip() for l in open(sys.argv[1]) if l.strip()]
 cfg = open(sys.argv[2]).read()
 excluded = ['/gpu_bm/mtk_gpu_qos_bringup', '/mdp/mdp_drv_dummy']
-# Xaga uses mtk-scp-ultra. Its SCP ABI has no Elliptic memory or IPI IDs.
-if "CONFIG_COMMON_CLK_MT6895=m\n" in cfg:
-    excluded += ["/misc/mediatek/elliptic"]
 if 'CONFIG_MTK_SENSOR_ARCHITECTURE="2.0"\n' in cfg:
     # Child Makefiles use the broad SENSOR_SUPPORT switch even when the
     # architecture-1.0 parent would never select those hardware drivers.
@@ -142,10 +139,6 @@ for i, d in enumerate(ds):
     keep.append(d)
 print('\n'.join(keep))
 PY2
-# These non-shipping targets require the private MTK scheduler.
-if [[ ${XAGA_KERNEL_SERIES:-} == 6.18 ]]; then
-  sed -i -E '/\/performance\/(fpsgo_v3|pelt_hint)$/d' /tmp/vdirs2.txt
-fi
 mapfile -t DIRS < /tmp/vdirs2.txt
 echo "== 本配置下会产生 .ko 的目录: ${#DIRS[@]} 个"
 
