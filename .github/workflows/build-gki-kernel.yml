@@ -224,6 +224,36 @@ jobs:
             bash kernel/xaga/scripts/pack-all.sh
           ls -la out/images/*.img
 
+      - name: Build KernelSU LKM + patched boot (boot-kernelsu.img)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          export CLANG=/usr/lib/llvm-22
+          # 1) 外置编译匹配本内核的 kernelsu.ko（不动 GKI 核心）
+          bash kernel/xaga/scripts/build-ksu-lkm.sh
+          KSU_KO=out/kernelsu.ko
+          ls -la "$KSU_KO"
+          # 2) 下载 ksud（x86_64 静态版，CI 是 x86_64 Linux）
+          KSU_VER=v3.3.2
+          curl -fsSL --max-time 120 \
+            "https://github.com/tiann/KernelSU/releases/download/$KSU_VER/ksud-x86_64-unknown-linux-musl" \
+            -o /tmp/ksud && chmod +x /tmp/ksud
+          /tmp/ksud --version || true
+          # 3) 从纯净 boot.img 打补丁 → boot-kernelsu.img（vendor 分区不动）
+          cp out/images/boot.img out/images/boot-kernelsu.img
+          /tmp/ksud boot-patch \
+            -b out/images/boot-kernelsu.img \
+            -m "$KSU_KO" \
+            --kmi android16-6.12 \
+            -o out/images/ksu-patched
+          # ksud 输出文件名可能是 patched_<name>，统一成 boot-kernelsu.img
+          PATCHED=$(find out/images/ksu-patched -type f -name '*.img' | head -1)
+          [ -n "$PATCHED" ] || { echo "ksud 未产出 patched img" >&2; exit 1; }
+          cp "$PATCHED" out/images/boot-kernelsu.img
+          ls -la out/images/boot.img out/images/boot-kernelsu.img
+          echo "纯净 boot 与 KSU boot 均已就绪（vendor 分区共用）"
+
       - name: Pack artifacts
         run: |
           mkdir -p artifacts
@@ -248,6 +278,7 @@ jobs:
           fi
           # 可刷镜像（boot/vendor_boot/vendor_dlkm/dtbo）
           cp out/images/boot.img artifacts/ 2>/dev/null || true
+          cp out/images/boot-kernelsu.img artifacts/ 2>/dev/null || true
           cp out/images/vendor_boot.img artifacts/ 2>/dev/null || true
           cp out/images/vendor_dlkm.img artifacts/ 2>/dev/null || true
           cp out/images/dtbo.img artifacts/ 2>/dev/null || true
