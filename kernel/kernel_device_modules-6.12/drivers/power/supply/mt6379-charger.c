@@ -1860,7 +1860,7 @@ static int mt6379_get_gauge_ibat_ua(struct mt6379_charger_data *cdata, int *ibat
 	if (IS_ERR_OR_NULL(bat))
 		bat = power_supply_get_by_name("bms");
 #endif
-		//bat = devm_power_supply_get_by_reference(dev, "gauge");
+		//bat = devm_power_supply_get_by_phandle(dev, "gauge");
 
 	if (IS_ERR_OR_NULL(bat)) {
 		dev_info(dev, "%s, Failed to get gauge psy\n", __func__);
@@ -2676,7 +2676,7 @@ static int mt6379_charger_init_psy(struct mt6379_charger_data *cdata)
 	struct mt6379_charger_platform_data *pdata = dev_get_platdata(cdata->dev);
 	struct power_supply_config config = {
 		.drv_data = cdata,
-		.fwnode = dev_fwnode(cdata->dev),
+		.of_node = dev_of_node(cdata->dev),
 		.supplied_to = mt6379_psy_supplied_to,
 		.num_supplicants = ARRAY_SIZE(mt6379_psy_supplied_to),
 		.attr_grp = mt6379_charger_psy_sysfs_groups,
@@ -3627,12 +3627,12 @@ static void mt6379_fsw_control_func(struct work_struct *work)
 	mt6379_fsw_control(cdata);
 }
 
-static void mt6379_chg_alarm_call(struct alarm *alarm, ktime_t now)
+static enum alarmtimer_restart mt6379_chg_alarm_call(struct alarm *alarm, ktime_t now)
 {
 	struct mt6379_charger_data *cdata = container_of(alarm, struct mt6379_charger_data, alarm);
 
 	schedule_work(&cdata->fsw_control_work);
-	return;
+	return ALARMTIMER_NORESTART;
 }
 
 static void mt6379_charger_check_pwr_rdy(struct mt6379_charger_data *cdata)

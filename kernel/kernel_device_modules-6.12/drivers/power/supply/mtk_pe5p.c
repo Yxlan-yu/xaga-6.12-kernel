@@ -3311,7 +3311,7 @@ static inline void pe5p_wakeup_algo_thread(struct pe5p_algo_data *data)
 	wake_up_interruptible(&data->wq);
 }
 
-static void
+static enum alarmtimer_restart
 pe5p_algo_timer_cb(struct alarm *alarm, ktime_t now)
 {
 	struct pe5p_algo_data *data =
@@ -3319,7 +3319,7 @@ pe5p_algo_timer_cb(struct alarm *alarm, ktime_t now)
 
 	PE5P_DBG("++\n");
 	pe5p_wakeup_algo_thread(data);
-	return;
+	return ALARMTIMER_NORESTART;
 }
 
 /*

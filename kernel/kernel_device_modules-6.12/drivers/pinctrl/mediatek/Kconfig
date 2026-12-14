@@ -259,7 +259,7 @@ config PINCTRL_MT6877
 	  paris and eint core driver.
 	  Say Y here to enable it.
 
-config DEVICE_MODULES_PINCTRL_MT6878
+config PINCTRL_MT6878
 	tristate "Mediatek MT6878 pin control"
 	depends on OF || COMPILE_TEST
 	select DEVICE_MODULES_PINCTRL_MTK_PARIS
@@ -309,7 +309,7 @@ config PINCTRL_MT6993
 	  paris and eint core driver.
 	  Say Y here to enable it.
 
-config DEVICE_MODULES_PINCTRL_MT6858
+config PINCTRL_MT6858
 	tristate "Mediatek MT6858 pin control"
 	depends on OF || COMPILE_TEST
 	select DEVICE_MODULES_PINCTRL_MTK_PARIS

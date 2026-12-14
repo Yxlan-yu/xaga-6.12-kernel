@@ -24,7 +24,7 @@
 #include <linux/pm_qos.h>
 #include <linux/cpufreq.h>
 #include <linux/interconnect.h>
-#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DVFSRC)
+#if IS_ENABLED(CONFIG_MTK_DVFSRC)
 #include <mt-plat/dvfsrc-exp.h>
 #endif
 #include <linux/of.h>
@@ -129,7 +129,7 @@ void mtk_ccci_qos_dram_update(int lvl)
 		curr_lvl = lvl;
 		switch (lvl) {
 		case 0:
-#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DVFSRC)
+#if IS_ENABLED(CONFIG_MTK_DVFSRC)
 			peak_bw = dvfsrc_get_required_opp_peak_bw(np_node, 1); /* <<< Note here */
 #else
 			peak_bw = 0;
@@ -138,7 +138,7 @@ void mtk_ccci_qos_dram_update(int lvl)
 			pr_info("ccci: spd: dram:0\n");
 			break;
 		case 1:
-#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DVFSRC)
+#if IS_ENABLED(CONFIG_MTK_DVFSRC)
 			peak_bw = dvfsrc_get_required_opp_peak_bw(np_node, 0); /* <<< Note here */
 #else
 			peak_bw = 0;

@@ -159,12 +159,10 @@ struct TzInfo tzInfos[TZINFO_NUM] = {
 
 };
 
-static const char * const vcore_sensor[] = {
-	"soc-bot0", "soc-smap0", "soc-smap1",
-};
-
-static const char * const mt6895_vcore_sensor[] = {
-	"soc_top", "soc_mm",
+struct TzInfo vcore_sensor[] = {
+	{"soc-bot0", NULL, -274000},
+	{"soc-smap0", NULL, -274000},
+	{"soc-smap1", NULL, -274000},
 };
 
 #define TASK_INIT_DURATION       2000
@@ -224,20 +222,18 @@ int scrn_genl_send_to_user(void *data, int len)
 	struct sk_buff *skb;
 	size_t size;
 	int ret;
-	pid_t portid;
 
 	mutex_lock(&scrn_nl_enable_lock);
-	portid = scrn_nl_pid;
-	if (portid <= 0) {
+	if (scrn_nl_pid <= 0) {
 		mutex_unlock(&scrn_nl_enable_lock);
 		return -1;
 	}
 	mutex_unlock(&scrn_nl_enable_lock);
 
-	size = 2 * nla_total_size(sizeof(s32)) + nla_total_size(SCRN_PROC_NAME_LEN); /* total length of attribute including padding */
+	size = nla_total_size(len); /* total length of attribute including padding */
 	pr_info("SCRN Netlink_unicast size = %zu\n", size);
 
-	ret = genl_msg_prepare_usr_msg(SCRN_C_ECHO, size, portid, &skb);
+	ret = genl_msg_prepare_usr_msg(SCRN_C_ECHO, size, scrn_nl_pid, &skb);
 	if (ret) {
 		pr_info("SCRN prepare Generic Netlink message failed\n");
 		return ret;
@@ -262,10 +258,9 @@ int scrn_genl_send_to_user(void *data, int len)
 		return ret;
 	}
 
-	genlmsg_end(skb, nlmsg_data(nlmsg_hdr(skb)));
-	ret = genlmsg_unicast(&init_net, skb, portid);
+	ret = genlmsg_unicast(&init_net, skb, scrn_nl_pid);
 	if (ret < 0) {
-		pr_info("SCRN Send to pid %d failed %d\n", portid, ret);
+		pr_info("SCRN Send to pid %d failed %d\n", scrn_nl_pid, ret);
 		return ret;
 	}
 
@@ -293,7 +288,7 @@ int scrn_genl_data_handler(struct sk_buff *skb, struct genl_info *info)
 
 	/* get tid of thermal_core for the userspace to kernelspace */
 	mutex_lock(&scrn_nl_enable_lock);
-	WRITE_ONCE(scrn_nl_pid, info->snd_portid);
+	scrn_nl_pid = nlhdr->nlmsg_pid;
 	mutex_unlock(&scrn_nl_enable_lock);
 
 	mutex_lock(&scrn_changed_lock);
@@ -358,7 +353,6 @@ int _backlight_changed_event(struct notifier_block *nb, unsigned long event,
 	int ret = 0;
 
 	led_conf = (struct led_conf_info *)v;
-	mutex_lock(&scrn_changed_lock);
 
 	switch (event) {
 	case LED_BRIGHTNESS_CHANGED:
@@ -396,9 +390,10 @@ int _backlight_changed_event(struct notifier_block *nb, unsigned long event,
 	default:
 		break;
 	}
+#endif
 
-	/* Keep the last state for scrn_genl_data_handler until a listener registers. */
-	if (!scrn_status_changed || !READ_ONCE(scrn_nl_pid)) {
+	mutex_lock(&scrn_changed_lock);
+	if (!scrn_status_changed) {
 		mutex_unlock(&scrn_changed_lock);
 		return NOTIFY_DONE;
 	}
@@ -409,7 +404,7 @@ int _backlight_changed_event(struct notifier_block *nb, unsigned long event,
 	else
 		scrn_status_changed = 0;
 	mutex_unlock(&scrn_changed_lock);
-#endif
+
 	return NOTIFY_DONE;
 }
 
@@ -2990,15 +2985,6 @@ static void __used kernel_thermal_hint(unsigned int *next_polling_duration)
 	static int th_rasing_cnt, th_falling_cnt, thermal_hint;
 	struct thermal_zone_device *tz;
 
-	const char * const *zones = vcore_sensor;
-	int zone_count = ARRAY_SIZE(vcore_sensor);
-
-	if (of_machine_is_compatible("mediatek,MT6895") &&
-	    of_property_present(of_root, "xaga,dt-ver")) {
-		zones = mt6895_vcore_sensor;
-		zone_count = ARRAY_SIZE(mt6895_vcore_sensor);
-	}
-
 	*next_polling_duration = HINT_DURATION_LONG;
 	max_temp = THERMAL_TEMP_INVALID;
 	for (i = 0; i < 8; i++) {
@@ -3040,16 +3026,16 @@ static void __used kernel_thermal_hint(unsigned int *next_polling_duration)
 			min_val = cl[i];
 	}
 
-	for (i = 0; i < zone_count; i++) {
-		tz = thermal_zone_get_zone_by_name(zones[i]);
+	for (i = 0; i < sizeof(vcore_sensor)/sizeof(struct TzInfo); i++) {
+		tz = thermal_zone_get_zone_by_name(vcore_sensor[i].name);
 		if(IS_ERR_OR_NULL(tz)) {
-			pr_info("%s: get %s thermal zone error\n", __func__, zones[i]);
+			pr_info("%s: get %s thermal zone error\n", __func__, vcore_sensor[i].name);
 			continue;
 		}
 
 		ret = thermal_zone_get_temp(tz, &temp);
 		if(ret) {
-			pr_info("%s: get %s temp error, ret %d\n", __func__, zones[i], ret);
+			pr_info("%s: get %s temp error, ret %d\n", __func__, vcore_sensor[i].name, ret);
 			continue;
 		}
 
@@ -3320,7 +3306,7 @@ static int therm_intf_probe(struct platform_device *pdev)
 
 static void therm_intf_remove(struct platform_device *pdev)
 {
-	timer_delete_sync(&thrmal_task_timer);
+	del_timer_sync(&thrmal_task_timer);
 	if (thrmal_task_wq){
 		flush_workqueue(thrmal_task_wq);
 		destroy_workqueue(thrmal_task_wq);

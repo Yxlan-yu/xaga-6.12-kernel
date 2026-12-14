@@ -1434,7 +1434,7 @@ static void hrtime_otg_work_func(struct work_struct *work)
 	chr_err("hrtime_otg_work_func enter\n");
 }
 
-static void otg_switch_work_timer_handler(struct alarm *alarm, ktime_t now)
+static enum alarmtimer_restart otg_switch_work_timer_handler(struct alarm *alarm, ktime_t now)
 {
 	if(pinfo != NULL)
 	{
@@ -1442,7 +1442,7 @@ static void otg_switch_work_timer_handler(struct alarm *alarm, ktime_t now)
 		schedule_delayed_work(&pinfo->hrtime_otg_work, 0);
 	}
 	chr_err("otg_switch_work_timer_handler enter\n");
-    return;
+    return ALARMTIMER_NORESTART;
 }
 
 /* sw jeita */
@@ -3486,11 +3486,9 @@ static bool charger_init_algo(struct mtk_charger *info)
 		return false;
 	}
 
-	/* Xaga has a single battery and no secondary pack load switch. */
-	if (!of_property_present(of_root, "xaga,dt-ver")) {
-		info->load_switch_dev = get_charger_by_name("load_switch");
-		if (!info->load_switch_dev)
-			chr_err("failed to get load switch dev\n");
+	info->load_switch_dev = get_charger_by_name("load_switch");
+	if (!info->load_switch_dev) {
+		chr_err("failed to get load switch dev\n");
 	}
 
 	chr_err("%s, start current_selector init flow: %s\n", __func__, info->curr_select_name);
@@ -3919,13 +3917,13 @@ static void wls_fw_update_report_work_func(struct work_struct *work)
 	mca_event_report_uevent(&event_data);
 }
 
-static void wls_fw_update_report_timer_handler(struct alarm *alarm, ktime_t now)
+static enum alarmtimer_restart wls_fw_update_report_timer_handler(struct alarm *alarm, ktime_t now)
 {
 	struct mtk_charger *info = container_of(alarm, struct mtk_charger, wls_fw_update_report_timer);
 	if(info != NULL)
 		schedule_delayed_work(&info->wls_fw_update_report_work, 0);
 	chr_err("wls_fw_update_report_timer_handler report fw update uevent\n");
-	return;
+	return ALARMTIMER_NORESTART;
 }
 
 static int mtk_charger_plug_in(struct mtk_charger *info,
@@ -4674,7 +4672,7 @@ static int charger_pm_event(struct notifier_block *notifier,
 }
 #endif /* CONFIG_PM */
 
-static void
+static enum alarmtimer_restart
 	mtk_charger_alarm_timer_func(struct alarm *alarm, ktime_t now)
 {
 	struct mtk_charger *info =
@@ -4686,7 +4684,7 @@ static void
 		__pm_stay_awake(info->charger_wakelock);
 	}
 
-	return;
+	return ALARMTIMER_NORESTART;
 }
 
 static void mtk_charger_init_timer(struct mtk_charger *info)
@@ -5394,7 +5392,7 @@ static void mtk_charger_external_power_usb_changed(struct power_supply *psy)
 
 	if (IS_ERR_OR_NULL(chg_psy)) {
 		pr_notice("%s Couldn't get chg_psy\n", __func__);
-		chg_psy = devm_power_supply_get_by_reference(&info->pdev->dev,
+		chg_psy = devm_power_supply_get_by_phandle(&info->pdev->dev,
 						       "charger");
 		info->chg_psy = chg_psy;
 	} else {
@@ -9442,7 +9440,7 @@ static int mtk_charger_probe(struct platform_device *pdev)
 		chr_err("%s: devm power fail to get bc12_psy\n", __func__);
 #endif
 
-	info->bat_psy = devm_power_supply_get_by_reference(&pdev->dev,
+	info->bat_psy = devm_power_supply_get_by_phandle(&pdev->dev,
 		"gauge1");
 	if (IS_ERR_OR_NULL(info->bat_psy))
 		chr_err("%s: devm power fail to get bat_psy\n", __func__);

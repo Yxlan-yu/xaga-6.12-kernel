@@ -817,7 +817,7 @@ static void scp_A_set_ready(void)
 {
 	pr_debug("[SCP] %s()\n", __func__);
 #if SCP_BOOT_TIME_OUT_MONITOR
-	timer_delete(&scp_ready_timer[SCP_A_ID].tl);
+	del_timer(&scp_ready_timer[SCP_A_ID].tl);
 #endif
 	scp_A_notify_work.flags = 1;
 	scp_schedule_work(&scp_A_notify_work);
@@ -3485,29 +3485,9 @@ static int __init scp_init(void)
 	int ret = 0;
 	int i = 0;
 	struct device_node *node;
-#if SCP_RESERVED_MEM && defined(CONFIG_OF)
-	struct device_node *reserved;
-	const char *key;
-#endif
 
-	node = of_find_matching_node(NULL, scp_of_ids);
-	if (!node)
-		return -ENODEV;
-#if SCP_RESERVED_MEM && defined(CONFIG_OF)
-	/* Recovery may omit the firmware carveout. Check before DVFS and
-	 * registering IPIs, as failed probe releases the MMIO mappings.
-	 */
-	ret = of_property_read_string(node, "scp-mem-key", &key);
-	reserved = ret ? NULL : of_find_compatible_node(NULL, NULL, key);
-	if (!reserved || !of_reserved_mem_lookup(reserved)) {
-		of_node_put(reserved);
-		of_node_put(node);
-		pr_notice("[SCP] firmware reserved memory unavailable, skipping init\n");
-		return -ENODEV;
-	}
-	of_node_put(reserved);
-#endif
 	/* DVFS calibration runs before platform probe. Select its firmware ABI first. */
+	node = of_find_matching_node(NULL, scp_of_ids);
 	scp_legacy_firmware = of_property_read_bool(node,
 						  "mediatek,legacy-scp-firmware");
 	of_node_put(node);
@@ -3722,7 +3702,7 @@ static void __exit scp_exit(void)
 
 #if SCP_BOOT_TIME_OUT_MONITOR
 	for (i = 0; i < SCP_CORE_TOTAL ; i++)
-		timer_delete(&scp_ready_timer[i].tl);
+		del_timer(&scp_ready_timer[i].tl);
 #endif
 }
 

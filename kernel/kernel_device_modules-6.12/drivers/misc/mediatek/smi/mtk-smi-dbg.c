@@ -1574,12 +1574,7 @@ static int mtk_smi_dbg_probe(struct platform_device *dbg_pdev)
 	of_property_read_u64_index(dev->of_node, "smi-isp-traw-skip-rpm", 1,
 				&smi->subsys[SMI_TRAW].comm_skip_rpm);
 
-	/* Match the legacy MT6895 diagnostic path. Keep the complete dump
-	 * and let the MMINFRA IRQ handler finish CMDQ cleanup on Xaga.
-	 */
-	if (of_property_read_bool(dev->of_node, "skip-bug-On") ||
-	    (of_machine_is_compatible("mediatek,MT6895") &&
-	     of_property_present(of_root, "xaga,dt-ver")))
+	if (of_property_read_bool(dev->of_node, "skip-bug-On"))
 		skip_bug_on = true;
 
 	if (of_property_read_bool(dev->of_node, "clk-dbg-dump"))

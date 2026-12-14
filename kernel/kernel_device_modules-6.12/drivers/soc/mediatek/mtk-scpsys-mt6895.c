@@ -761,14 +761,6 @@ static int mt6895_scpsys_probe(struct platform_device *pdev)
 	if (IS_ERR(scp))
 		return PTR_ERR(scp);
 
-#ifdef GENPD_FLAG_NO_STAY_ON
-	/* VDEC must lose its latched break state between decode sessions.
-	 * These domains register after the core idle-domain initcall.
-	 */
-	scp->domains[MT6895_POWER_DOMAIN_VDE0].genpd.flags |= GENPD_FLAG_NO_STAY_ON;
-	scp->domains[MT6895_POWER_DOMAIN_VDE1].genpd.flags |= GENPD_FLAG_NO_STAY_ON;
-#endif
-
 	ret = mtk_register_power_domains(pdev, scp, soc->num_domains);
 	if (ret)
 		return ret;

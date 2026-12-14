@@ -15,7 +15,3 @@ nt36672c-y += nt36xxx_fw_update.o
 nt36672c-y += nt36xxx_ext_proc.o
 nt36672c-y += nt36xxx_mp_ctrlram.o
 nt36672c-y += double_click.o
-
-ifneq ($(XAGA_NVT_HEADER),)
-CFLAGS_nt36xxx_fw_update.o += -include $(XAGA_NVT_HEADER)
-endif

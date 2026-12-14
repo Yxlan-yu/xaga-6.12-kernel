@@ -98,7 +98,7 @@ ifneq ($(wildcard $(src)/pinctrl-mt6877.c),)
 obj-$(CONFIG_PINCTRL_MT6877)	+= pinctrl-mt6877.o
 endif
 ifneq ($(wildcard $(src)/pinctrl-mt6878.c),)
-obj-$(CONFIG_DEVICE_MODULES_PINCTRL_MT6878)	+= pinctrl-mt6878.o
+obj-$(CONFIG_PINCTRL_MT6878)	+= pinctrl-mt6878.o
 endif
 ifneq ($(wildcard $(src)/pinctrl-mt6881.c),)
 obj-$(CONFIG_PINCTRL_MT6881)	+= pinctrl-mt6881.o
@@ -116,7 +116,7 @@ ifneq ($(wildcard $(src)/pinctrl-mt6789.c),)
 obj-$(CONFIG_PINCTRL_MT6789)	+= pinctrl-mt6789.o
 endif
 ifneq ($(wildcard $(src)/pinctrl-mt6858.c),)
-obj-$(CONFIG_DEVICE_MODULES_PINCTRL_MT6858)	+= pinctrl-mt6858.o
+obj-$(CONFIG_PINCTRL_MT6858)	+= pinctrl-mt6858.o
 endif
 ifneq ($(wildcard $(src)/pinctrl-mt8188.c),)
 obj-$(CONFIG_DEVICE_MODULES_PINCTRL_MT8188)	+= pinctrl-mt8188.o

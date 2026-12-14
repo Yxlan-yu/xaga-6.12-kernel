@@ -1685,7 +1685,8 @@ static int dpmaif_txq_sw_init(struct dpmaif_tx_queue *txq)
 
 	init_waitqueue_head(&txq->txq_done_wait);
 	atomic_set(&txq->txq_done, 0);
-	hrtimer_setup(&txq->txq_done_timer, txq_done_timer_action, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+	hrtimer_init(&txq->txq_done_timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+	txq->txq_done_timer.function = txq_done_timer_action;
 	txq->txq_done_thread = NULL;
 
 	spin_lock_init(&txq->txq_lock);
@@ -2898,7 +2899,7 @@ static int dpmaif_stop(unsigned char hif_id)
 
 #if DPMAIF_TRAFFIC_MONITOR_INTERVAL
 	/* stop debug mechnism */
-	timer_delete(&g_dpmaif_ctrl->traffic_monitor);
+	del_timer(&g_dpmaif_ctrl->traffic_monitor);
 #endif
 
 	dpmaif_disable_all_irq();

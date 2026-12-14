@@ -815,223 +815,201 @@ SND_SOC_DAILINK_DEFS(dspechodl,
 static struct snd_soc_dai_link mt6895_mt6368_dai_links[] = {
 	/* Front End DAI links */
 	{
-		.playback_only = 1,
 		.name = "Playback_1",
 		.stream_name = "Playback_1",
 		.trigger = {SND_SOC_DPCM_TRIGGER_PRE,
 			    SND_SOC_DPCM_TRIGGER_PRE},
 		.dynamic = 1,
-
+		.dpcm_playback = 1,
 		SND_SOC_DAILINK_REG(playback1),
 	},
 	{
-		.playback_only = 1,
 		.name = "Playback_12",
 		.stream_name = "Playback_12",
 		.trigger = {SND_SOC_DPCM_TRIGGER_PRE,
 			    SND_SOC_DPCM_TRIGGER_PRE},
 		.dynamic = 1,
-
+		.dpcm_playback = 1,
 		SND_SOC_DAILINK_REG(playback12),
 	},
 	{
-		.playback_only = 1,
 		.name = "Playback_2",
 		.stream_name = "Playback_2",
 		.trigger = {SND_SOC_DPCM_TRIGGER_PRE,
 			    SND_SOC_DPCM_TRIGGER_PRE},
 		.dynamic = 1,
-
+		.dpcm_playback = 1,
 		SND_SOC_DAILINK_REG(playback2),
 	},
 	{
-		.playback_only = 1,
 		.name = "Playback_3",
 		.stream_name = "Playback_3",
 		.trigger = {SND_SOC_DPCM_TRIGGER_PRE,
 			    SND_SOC_DPCM_TRIGGER_PRE},
 		.dynamic = 1,
-
+		.dpcm_playback = 1,
 		SND_SOC_DAILINK_REG(playback3),
 	},
 	{
-		.playback_only = 1,
 		.name = "Playback_4",
 		.stream_name = "Playback_4",
 		.trigger = {SND_SOC_DPCM_TRIGGER_PRE,
 			    SND_SOC_DPCM_TRIGGER_PRE},
 		.dynamic = 1,
-
+		.dpcm_playback = 1,
 		SND_SOC_DAILINK_REG(playback4),
 	},
 	{
-		.playback_only = 1,
 		.name = "Playback_5",
 		.stream_name = "Playback_5",
 		.trigger = {SND_SOC_DPCM_TRIGGER_PRE,
 			    SND_SOC_DPCM_TRIGGER_PRE},
 		.dynamic = 1,
-
+		.dpcm_playback = 1,
 		SND_SOC_DAILINK_REG(playback5),
 	},
 	{
-		.playback_only = 1,
 		.name = "Playback_6",
 		.stream_name = "Playback_6",
 		.trigger = {SND_SOC_DPCM_TRIGGER_PRE,
 			    SND_SOC_DPCM_TRIGGER_PRE},
 		.dynamic = 1,
-
+		.dpcm_playback = 1,
 		SND_SOC_DAILINK_REG(playback6),
 	},
 	{
-		.playback_only = 1,
 		.name = "Playback_7",
 		.stream_name = "Playback_7",
 		.trigger = {SND_SOC_DPCM_TRIGGER_PRE,
 			    SND_SOC_DPCM_TRIGGER_PRE},
 		.dynamic = 1,
-
+		.dpcm_playback = 1,
 		SND_SOC_DAILINK_REG(playback7),
 	},
 	{
-		.playback_only = 1,
 		.name = "Playback_8",
 		.stream_name = "Playback_8",
 		.trigger = {SND_SOC_DPCM_TRIGGER_PRE,
 			    SND_SOC_DPCM_TRIGGER_PRE},
 		.dynamic = 1,
-
+		.dpcm_playback = 1,
 		SND_SOC_DAILINK_REG(playback8),
 	},
 	{
-		.playback_only = 1,
 		.name = "Playback_9",
 		.stream_name = "Playback_9",
 		.trigger = {SND_SOC_DPCM_TRIGGER_PRE,
 			    SND_SOC_DPCM_TRIGGER_PRE},
 		.dynamic = 1,
-
+		.dpcm_playback = 1,
 		SND_SOC_DAILINK_REG(playback9),
 	},
 	{
-		.capture_only = 1,
 		.name = "Capture_1",
 		.stream_name = "Capture_1",
 		.trigger = {SND_SOC_DPCM_TRIGGER_PRE,
 			    SND_SOC_DPCM_TRIGGER_PRE},
 		.dynamic = 1,
-
+		.dpcm_capture = 1,
 		SND_SOC_DAILINK_REG(capture1),
 	},
 	{
-		.capture_only = 1,
 		.name = "Capture_2",
 		.stream_name = "Capture_2",
 		.trigger = {SND_SOC_DPCM_TRIGGER_PRE,
 			    SND_SOC_DPCM_TRIGGER_PRE},
 		.dynamic = 1,
-
+		.dpcm_capture = 1,
 		SND_SOC_DAILINK_REG(capture2),
 	},
 	{
-		.capture_only = 1,
 		.name = "Capture_3",
 		.stream_name = "Capture_3",
 		.trigger = {SND_SOC_DPCM_TRIGGER_PRE,
 			    SND_SOC_DPCM_TRIGGER_PRE},
 		.dynamic = 1,
-
+		.dpcm_capture = 1,
 		SND_SOC_DAILINK_REG(capture3),
 	},
 	{
-		.capture_only = 1,
 		.name = "Capture_4",
 		.stream_name = "Capture_4",
 		.trigger = {SND_SOC_DPCM_TRIGGER_PRE,
 			    SND_SOC_DPCM_TRIGGER_PRE},
 		.dynamic = 1,
-
+		.dpcm_capture = 1,
 		SND_SOC_DAILINK_REG(capture4),
 	},
 	{
-		.capture_only = 1,
 		.name = "Capture_5",
 		.stream_name = "Capture_5",
 		.trigger = {SND_SOC_DPCM_TRIGGER_PRE,
 			    SND_SOC_DPCM_TRIGGER_PRE},
 		.dynamic = 1,
-
+		.dpcm_capture = 1,
 		SND_SOC_DAILINK_REG(capture5),
 	},
 	{
-		.capture_only = 1,
 		.name = "Capture_6",
 		.stream_name = "Capture_6",
 		.trigger = {SND_SOC_DPCM_TRIGGER_PRE,
 			    SND_SOC_DPCM_TRIGGER_PRE},
 		.dynamic = 1,
-
+		.dpcm_capture = 1,
 		SND_SOC_DAILINK_REG(capture6),
 	},
 	{
-		.capture_only = 1,
 		.name = "Capture_7",
 		.stream_name = "Capture_7",
 		.trigger = {SND_SOC_DPCM_TRIGGER_PRE,
 			    SND_SOC_DPCM_TRIGGER_PRE},
 		.dynamic = 1,
-
+		.dpcm_capture = 1,
 		SND_SOC_DAILINK_REG(capture7),
 	},
 	{
-		.capture_only = 1,
 		.name = "Capture_8",
 		.stream_name = "Capture_8",
 		.trigger = {SND_SOC_DPCM_TRIGGER_PRE,
 			    SND_SOC_DPCM_TRIGGER_PRE},
 		.dynamic = 1,
-
+		.dpcm_capture = 1,
 		SND_SOC_DAILINK_REG(capture8),
 	},
 	{
-		.capture_only = 1,
 		.name = "Capture_Mono_1",
 		.stream_name = "Capture_Mono_1",
 		.trigger = {SND_SOC_DPCM_TRIGGER_PRE,
 			    SND_SOC_DPCM_TRIGGER_PRE},
 		.dynamic = 1,
-
+		.dpcm_capture = 1,
 		SND_SOC_DAILINK_REG(capture_mono_1),
 	},
 	{
-		.capture_only = 1,
 		.name = "Capture_Mono_2",
 		.stream_name = "Capture_Mono_2",
 		.trigger = {SND_SOC_DPCM_TRIGGER_PRE,
 			    SND_SOC_DPCM_TRIGGER_PRE},
 		.dynamic = 1,
-
+		.dpcm_capture = 1,
 		SND_SOC_DAILINK_REG(capture_mono_2),
 	},
 	{
-		.capture_only = 1,
 		.name = "Capture_Mono_3",
 		.stream_name = "Capture_Mono_3",
 		.trigger = {SND_SOC_DPCM_TRIGGER_PRE,
 			    SND_SOC_DPCM_TRIGGER_PRE},
 		.dynamic = 1,
-
+		.dpcm_capture = 1,
 		SND_SOC_DAILINK_REG(capture_mono_3),
 	},
 	{
-		.playback_only = 1,
 		.name = "Playback_HDMI",
 		.stream_name = "Playback_HDMI",
 		.trigger = {SND_SOC_DPCM_TRIGGER_PRE,
 			    SND_SOC_DPCM_TRIGGER_PRE},
 		.dynamic = 1,
-
+		.dpcm_playback = 1,
 		SND_SOC_DAILINK_REG(playback_hdmi),
 	},
 	{
@@ -1040,8 +1018,8 @@ static struct snd_soc_dai_link mt6895_mt6368_dai_links[] = {
 		.trigger = {SND_SOC_DPCM_TRIGGER_PRE,
 			    SND_SOC_DPCM_TRIGGER_PRE},
 		.dynamic = 1,
-
-
+		.dpcm_playback = 1,
+		.dpcm_capture = 1,
 		.ignore_suspend = 1,
 		SND_SOC_DAILINK_REG(hostless_lpbk),
 	},
@@ -1051,8 +1029,8 @@ static struct snd_soc_dai_link mt6895_mt6368_dai_links[] = {
 		.trigger = {SND_SOC_DPCM_TRIGGER_PRE,
 			    SND_SOC_DPCM_TRIGGER_PRE},
 		.dynamic = 1,
-
-
+		.dpcm_playback = 1,
+		.dpcm_capture = 1,
 		.ignore_suspend = 1,
 		SND_SOC_DAILINK_REG(hostless_fm),
 	},
@@ -1062,8 +1040,8 @@ static struct snd_soc_dai_link mt6895_mt6368_dai_links[] = {
 		.trigger = {SND_SOC_DPCM_TRIGGER_PRE,
 			    SND_SOC_DPCM_TRIGGER_PRE},
 		.dynamic = 1,
-
-
+		.dpcm_playback = 1,
+		.dpcm_capture = 1,
 		.ignore_suspend = 1,
 		SND_SOC_DAILINK_REG(hostless_speech),
 	},
@@ -1073,8 +1051,8 @@ static struct snd_soc_dai_link mt6895_mt6368_dai_links[] = {
 		.trigger = {SND_SOC_DPCM_TRIGGER_PRE,
 			    SND_SOC_DPCM_TRIGGER_PRE},
 		.dynamic = 1,
-
-
+		.dpcm_playback = 1,
+		.dpcm_capture = 1,
 		.ignore_suspend = 1,
 		SND_SOC_DAILINK_REG(hostless_sph_echo_ref),
 	},
@@ -1084,19 +1062,18 @@ static struct snd_soc_dai_link mt6895_mt6368_dai_links[] = {
 		.trigger = {SND_SOC_DPCM_TRIGGER_PRE,
 			    SND_SOC_DPCM_TRIGGER_PRE},
 		.dynamic = 1,
-
-
+		.dpcm_playback = 1,
+		.dpcm_capture = 1,
 		.ignore_suspend = 1,
 		SND_SOC_DAILINK_REG(hostless_spk_init),
 	},
 	{
-		.playback_only = 1,
 		.name = "Hostless_ADDA_DL_I2S_OUT",
 		.stream_name = "Hostless_ADDA_DL_I2S_OUT",
 		.trigger = {SND_SOC_DPCM_TRIGGER_PRE,
 			    SND_SOC_DPCM_TRIGGER_PRE},
 		.dynamic = 1,
-
+		.dpcm_playback = 1,
 		.ignore_suspend = 1,
 		SND_SOC_DAILINK_REG(hostless_adda_dl_i2s_out),
 	},
@@ -1106,8 +1083,8 @@ static struct snd_soc_dai_link mt6895_mt6368_dai_links[] = {
 		.trigger = {SND_SOC_DPCM_TRIGGER_PRE,
 			    SND_SOC_DPCM_TRIGGER_PRE},
 		.dynamic = 1,
-
-
+		.dpcm_playback = 1,
+		.dpcm_capture = 1,
 		.ignore_suspend = 1,
 		SND_SOC_DAILINK_REG(hostless_src1),
 	},
@@ -1117,8 +1094,8 @@ static struct snd_soc_dai_link mt6895_mt6368_dai_links[] = {
 		.trigger = {SND_SOC_DPCM_TRIGGER_PRE,
 			    SND_SOC_DPCM_TRIGGER_PRE},
 		.dynamic = 1,
-
-
+		.dpcm_playback = 1,
+		.dpcm_capture = 1,
 		.ignore_suspend = 1,
 		SND_SOC_DAILINK_REG(hostless_src_bargein),
 	},
@@ -1126,8 +1103,8 @@ static struct snd_soc_dai_link mt6895_mt6368_dai_links[] = {
 	{
 		.name = "Primary Codec",
 		.no_pcm = 1,
-
-
+		.dpcm_playback = 1,
+		.dpcm_capture = 1,
 		.ignore_suspend = 1,
 		.init = mt6895_mt6368_init,
 		SND_SOC_DAILINK_REG(adda),
@@ -1135,85 +1112,78 @@ static struct snd_soc_dai_link mt6895_mt6368_dai_links[] = {
 	{
 		.name = "Primary Codec CH34",
 		.no_pcm = 1,
-
-
+		.dpcm_playback = 1,
+		.dpcm_capture = 1,
 		.ignore_suspend = 1,
 		SND_SOC_DAILINK_REG(adda_ch34),
 	},
 	{
-		.capture_only = 1,
 		.name = "AP_DMIC",
 		.no_pcm = 1,
-
+		.dpcm_capture = 1,
 		.ignore_suspend = 1,
 		SND_SOC_DAILINK_REG(ap_dmic),
 	},
 	{
-		.capture_only = 1,
 		.name = "AP_DMIC_CH34",
 		.no_pcm = 1,
-
+		.dpcm_capture = 1,
 		.ignore_suspend = 1,
 		SND_SOC_DAILINK_REG(ap_dmic_ch34),
 	},
 	{
-		.capture_only = 1,
 		.name = "I2S0",
-		.dai_fmt = SND_SOC_DAIFMT_I2S | SND_SOC_DAIFMT_CBC_CFC
+		.dai_fmt = SND_SOC_DAIFMT_I2S | SND_SOC_DAIFMT_CBS_CFS
 			| SND_SOC_DAIFMT_GATED,
 		.ops = &mt6895_mt6368_i2s_ops,
 		.no_pcm = 1,
-
+		.dpcm_capture = 1,
 		.ignore_suspend = 1,
 		.ignore_pmdown_time = 1,
 		.be_hw_params_fixup = mt6895_i2s_hw_params_fixup,
 		SND_SOC_DAILINK_REG(i2s0),
 	},
 	{
-		.playback_only = 1,
 		.name = "I2S1",
-		.dai_fmt = SND_SOC_DAIFMT_I2S | SND_SOC_DAIFMT_CBC_CFC
+		.dai_fmt = SND_SOC_DAIFMT_I2S | SND_SOC_DAIFMT_CBS_CFS
 			| SND_SOC_DAIFMT_GATED,
 		.ops = &mt6895_mt6368_i2s_ops,
 		.no_pcm = 1,
-
+		.dpcm_playback = 1,
 		.ignore_suspend = 1,
 		.be_hw_params_fixup = mt6895_i2s_hw_params_fixup,
 		SND_SOC_DAILINK_REG(i2s1),
 	},
 	{
-		.capture_only = 1,
 		.name = "I2S2",
-		.dai_fmt = SND_SOC_DAIFMT_I2S | SND_SOC_DAIFMT_CBC_CFC
+		.dai_fmt = SND_SOC_DAIFMT_I2S | SND_SOC_DAIFMT_CBS_CFS
 			| SND_SOC_DAIFMT_GATED,
 		.ops = &mt6895_mt6368_i2s_ops,
 		.no_pcm = 1,
-
+		.dpcm_capture = 1,
 		.ignore_suspend = 1,
 		.be_hw_params_fixup = mt6895_i2s_hw_params_fixup,
 		SND_SOC_DAILINK_REG(i2s2),
 	},
 	{
-		.playback_only = 1,
 		.name = "I2S3",
-		.dai_fmt = SND_SOC_DAIFMT_I2S | SND_SOC_DAIFMT_CBC_CFC
+		.dai_fmt = SND_SOC_DAIFMT_I2S | SND_SOC_DAIFMT_CBS_CFS
 			| SND_SOC_DAIFMT_GATED,
 		.ops = &mt6895_mt6368_i2s_ops,
 		.no_pcm = 1,
-
+		.dpcm_playback = 1,
 		.ignore_suspend = 1,
 		.ignore_pmdown_time = 1,
 		.be_hw_params_fixup = mt6895_i2s_hw_params_fixup,
 		SND_SOC_DAILINK_REG(i2s3),
 	},
 	{
-		.playback_only = 1,
 		.name = "I2S5",
-		.dai_fmt = SND_SOC_DAIFMT_I2S | SND_SOC_DAIFMT_CBC_CFC
+		.dai_fmt = SND_SOC_DAIFMT_I2S | SND_SOC_DAIFMT_CBS_CFS
 			| SND_SOC_DAIFMT_GATED,
 		.ops = &mt6895_mt6368_i2s_ops,
 		.no_pcm = 1,
-
+		.dpcm_playback = 1,
 		.ignore_suspend = 1,
 		.be_hw_params_fixup = mt6895_i2s_hw_params_fixup,
 		SND_SOC_DAILINK_REG(i2s5),
@@ -1221,117 +1191,110 @@ static struct snd_soc_dai_link mt6895_mt6368_dai_links[] = {
 	{
 		.name = "HW Gain 1",
 		.no_pcm = 1,
-
-
+		.dpcm_playback = 1,
+		.dpcm_capture = 1,
 		.ignore_suspend = 1,
 		SND_SOC_DAILINK_REG(hw_gain1),
 	},
 	{
 		.name = "HW Gain 2",
 		.no_pcm = 1,
-
-
+		.dpcm_playback = 1,
+		.dpcm_capture = 1,
 		.ignore_suspend = 1,
 		SND_SOC_DAILINK_REG(hw_gain2),
 	},
 	{
 		.name = "HW_SRC_1",
 		.no_pcm = 1,
-
-
+		.dpcm_playback = 1,
+		.dpcm_capture = 1,
 		.ignore_suspend = 1,
 		SND_SOC_DAILINK_REG(hw_src1),
 	},
 	{
 		.name = "HW_SRC_2",
 		.no_pcm = 1,
-
-
+		.dpcm_playback = 1,
+		.dpcm_capture = 1,
 		.ignore_suspend = 1,
 		SND_SOC_DAILINK_REG(hw_src2),
 	},
 	{
-		.capture_only = 1,
 		.name = "CONNSYS_I2S",
 		.no_pcm = 1,
-
+		.dpcm_capture = 1,
 		.ignore_suspend = 1,
 		SND_SOC_DAILINK_REG(connsys_i2s),
 	},
 	{
 		.name = "PCM 1",
 		.no_pcm = 1,
-
-
+		.dpcm_playback = 1,
+		.dpcm_capture = 1,
 		.ignore_suspend = 1,
 		SND_SOC_DAILINK_REG(pcm1),
 	},
 	{
 		.name = "PCM 2",
 		.no_pcm = 1,
-
-
+		.dpcm_playback = 1,
+		.dpcm_capture = 1,
 		.ignore_suspend = 1,
 		SND_SOC_DAILINK_REG(pcm2),
 	},
 	{
-		.playback_only = 1,
 		.name = "TDM_DPTX",
 		.no_pcm = 1,
-
+		.dpcm_playback = 1,
 		.ignore_suspend = 1,
 		SND_SOC_DAILINK_REG(tdm_dptx),
 	},
 
 	/* dummy BE for ul memif to record from dl memif */
 	{
-		.capture_only = 1,
 		.name = "Hostless_UL1",
 		.no_pcm = 1,
-
+		.dpcm_capture = 1,
 		.ignore_suspend = 1,
 		SND_SOC_DAILINK_REG(hostless_ul1),
 	},
 	{
 		.name = "Hostless_UL2",
 		.no_pcm = 1,
-
-
+		.dpcm_playback = 1,
+		.dpcm_capture = 1,
 		.ignore_suspend = 1,
 		SND_SOC_DAILINK_REG(hostless_ul2),
 	},
 	{
-		.capture_only = 1,
 		.name = "Hostless_UL3",
 		.no_pcm = 1,
-
+		.dpcm_capture = 1,
 		.ignore_suspend = 1,
 		SND_SOC_DAILINK_REG(hostless_ul3),
 	},
 	{
-		.capture_only = 1,
 		.name = "Hostless_UL6",
 		.no_pcm = 1,
-
+		.dpcm_capture = 1,
 		.ignore_suspend = 1,
 		SND_SOC_DAILINK_REG(hostless_ul6),
 	},
 	{
-		.playback_only = 1,
 		.name = "Hostless_DSP_DL",
 		.no_pcm = 1,
-
+		.dpcm_playback = 1,
 		.ignore_suspend = 1,
 		SND_SOC_DAILINK_REG(hostless_dsp_dl),
 	},
 	{
-		.capture_only = 1,
 		.name = "Hostless_HW_Gain_AAudio",
 		.stream_name = "Hostless_HW_Gain_AAudio",
 		.trigger = {SND_SOC_DPCM_TRIGGER_PRE,
 			    SND_SOC_DPCM_TRIGGER_PRE},
 		.dynamic = 1,
-
+		.dpcm_capture = 1,
 		.ignore_suspend = 1,
 		SND_SOC_DAILINK_REG(hostless_hw_gain_aaudio),
 	},
@@ -1341,8 +1304,8 @@ static struct snd_soc_dai_link mt6895_mt6368_dai_links[] = {
 		.trigger = {SND_SOC_DPCM_TRIGGER_PRE,
 			    SND_SOC_DPCM_TRIGGER_PRE},
 		.dynamic = 1,
-
-
+		.dpcm_playback = 1,
+		.dpcm_capture = 1,
 		.ignore_suspend = 1,
 		SND_SOC_DAILINK_REG(hostless_src_aaudio),
 	},

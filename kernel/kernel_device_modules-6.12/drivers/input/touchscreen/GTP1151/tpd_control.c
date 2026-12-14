@@ -342,7 +342,6 @@ static struct platform_driver tpd_driver = {
 	},
 };
 static struct tpd_driver_t *g_tpd_drv;
-#include "mtk_disp_notify.h"
 /* hh: use fb_notifier */
 static struct notifier_block tpd_fb_notifier;
 /* use fb_notifier */
@@ -356,17 +355,19 @@ static int tpd_fb_notifier_callback(
 			struct notifier_block *self,
 			unsigned long event, void *data)
 {
+	struct fb_event *evdata = NULL;
 	int blank;
 	int err = 0;
 
+	evdata = data;
 	/* If we aren't interested in this event, skip it immediately ... */
-	if (!data || event != MTK_DISP_EVENT_BLANK)
+	if (event != FB_EVENT_BLANK)
 		return 0;
 
-	blank = *(int *)data;
+	blank = *(int *)evdata->data;
 	TPD_DEBUG("fb_notify(blank=%d)\n", blank);
 	switch (blank) {
-	case MTK_DISP_BLANK_UNBLANK:
+	case FB_BLANK_UNBLANK:
 		TPD_DEBUG("LCD ON Notify\n");
 		if (g_tpd_drv && tpd_suspend_flag) {
 			err = queue_work(touch_resume_workqueue,
@@ -377,7 +378,7 @@ static int tpd_fb_notifier_callback(
 			}
 		}
 		break;
-	case MTK_DISP_BLANK_POWERDOWN:
+	case FB_BLANK_POWERDOWN:
 		TPD_DEBUG("LCD OFF Notify\n");
 		if (g_tpd_drv && !tpd_suspend_flag) {
 			err = cancel_work_sync(&touch_resume_work);
@@ -521,7 +522,7 @@ static int tpd_probe(struct platform_device *pdev)
 	INIT_WORK(&touch_resume_work, touch_resume_workqueue_callback);
 	/* use fb_notifier */
 	tpd_fb_notifier.notifier_call = tpd_fb_notifier_callback;
-	if (mtk_disp_notifier_register("gtp1151", &tpd_fb_notifier))
+	if (fb_register_client(&tpd_fb_notifier))
 		TPD_ERR("register fb_notifier fail!\n");
 
 	/* TPD_TYPE_CAPACITIVE handle */
@@ -601,7 +602,7 @@ static void __exit tpd_device_exit(void)
 	tpd_log_exit();
 	gt1x_generic_exit();
 	misc_deregister(&tpd_misc_device);
-	mtk_disp_notifier_unregister(&tpd_fb_notifier);
+	fb_unregister_client(&tpd_fb_notifier);
 	gt1x_driver_exit();
 	cancel_work_sync(&tpd_init_work);
 	destroy_workqueue(tpd_init_workqueue);

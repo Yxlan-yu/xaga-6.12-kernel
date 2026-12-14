@@ -3,8 +3,6 @@
  * Copyright (c) 2015 Pengutronix, Sascha Hauer <kernel@pengutronix.de>
  */
 #include <linux/clk.h>
-#include <linux/clk-provider.h>
-#include <dt-bindings/clock/mt6895-clk.h>
 #include <linux/init.h>
 #include <linux/io.h>
 #include <linux/iopoll.h>
@@ -609,18 +607,6 @@ static void scpsys_extb_iso_up(struct scp_domain *scpd)
 	writel(val, ctl_addr);
 }
 
-static bool xaga_paired_power(struct scp_domain *scpd)
-{
-	struct generic_pm_domain *genpd = &scpd->genpd;
-	struct scp *scp = scpd->scp;
-
-	return of_device_is_compatible(scp->dev->of_node, "mediatek,mt6895-scpsys") &&
-	    of_property_present(of_root, "xaga,dt-ver") &&
-	    (!strncmp(genpd->name, "isp_", 4) ||
-	     !strcmp(genpd->name, "mm_infra") ||
-	     !strcmp(genpd->name, "mm_proc_dormant"));
-}
-
 static int scpsys_power_on(struct generic_pm_domain *genpd)
 {
 	struct scp_domain *scpd = container_of(genpd, struct scp_domain, genpd);
@@ -663,22 +649,6 @@ static int scpsys_power_on(struct generic_pm_domain *genpd)
 	val = readl(ctl_addr);
 	val |= PWR_ON_BIT;
 	writel(val, ctl_addr);
-	/* Xaga's MT6895 multimedia domains require the legacy paired
-	 * request sequence and settling time before isolation is removed.
-	 */
-	if (xaga_paired_power(scpd)) {
-		u32 ack, mask = PWR_ACK | PWR_ACK_2ND;
-
-		val |= PWR_ON_2ND_BIT;
-		writel(val, ctl_addr);
-		ret = readl_poll_timeout_atomic(ctl_addr, ack, (ack & mask) == mask,
-						MTK_POLL_DELAY_US, MTK_POLL_TIMEOUT);
-		if (ret < 0)
-			goto err_pwr_ack;
-		udelay(100);
-		dev_info_once(scp->dev, "XAGA-PD paired multimedia power requests\n");
-		goto power_ready;
-	}
 	/* wait until PWR_ACK = 1 */
 	if (MTK_SCPD_CAPS(scpd, MTK_SCPD_IS_PWR_CON_ON))
 		ret = readx_poll_timeout_atomic(scpsys_pwr_ack_is_on, scpd, tmp, tmp > 0,
@@ -704,7 +674,6 @@ static int scpsys_power_on(struct generic_pm_domain *genpd)
 	if (ret < 0)
 		goto err_pwr_ack;
 
-power_ready:
 	if (MTK_SCPD_CAPS(scpd, MTK_SCPD_PEXTP_PHY_RTFF) && scpd->rtff_flag) {
 		val |= PWR_RTFF_CLK_DIS;
 		writel(val, ctl_addr);
@@ -875,10 +844,6 @@ static int scpsys_power_off(struct generic_pm_domain *genpd)
 	if (ret < 0)
 		goto release_lp_clk;
 
-	/* Allow the ISP clock crossing to settle before requesting isolation. */
-	if (xaga_paired_power(scpd) && !strcmp(genpd->name, "isp_main"))
-		udelay(100);
-
 	ret = scpsys_bus_protect_enable(scpd);
 	if (ret < 0)
 		goto release_off_clks;
@@ -951,21 +916,6 @@ static int scpsys_power_off(struct generic_pm_domain *genpd)
 	/* subsys power off */
 	val &= ~PWR_ON_BIT;
 	writel(val, ctl_addr);
-	/* Match the paired ON sequence. Wait for both acknowledgements
-	 * before dropping the domain clocks, including on warm boot.
-	 */
-	if (xaga_paired_power(scpd)) {
-		u32 ack;
-
-		val &= ~PWR_ON_2ND_BIT;
-		writel(val, ctl_addr);
-		ret = readl_poll_timeout_atomic(ctl_addr, ack,
-						!(ack & (PWR_ACK | PWR_ACK_2ND)),
-						MTK_POLL_DELAY_US, MTK_POLL_TIMEOUT);
-		if (ret < 0)
-			goto release_post_ack_clks;
-		goto power_down_done;
-	}
 	/* wait until PWR_ACK = 1 */
 	if (MTK_SCPD_CAPS(scpd, MTK_SCPD_IS_PWR_CON_ON))
 		ret = readx_poll_timeout_atomic(scpsys_pwr_ack_is_on, scpd, tmp, tmp == 0,
@@ -990,7 +940,6 @@ static int scpsys_power_off(struct generic_pm_domain *genpd)
 	if (ret < 0)
 		goto release_post_ack_clks;
 
-power_down_done:
 	if (scpd->clk_enabled) {
 		scpsys_clk_disable(scpd->clk, MAX_CLKS);
 		scpd->clk_enabled = false;
@@ -1694,11 +1643,6 @@ static int scpsys_mminfra_hwv_power_off(struct generic_pm_domain *genpd)
 			 scp->dev, genpd->name, false);
 }
 
-static void xaga_put_img_clk(void *ptr)
-{
-	clk_put(ptr);
-}
-
 static int init_subsys_clks(struct platform_device *pdev,
 		const char *prefix, struct clk **clk)
 {
@@ -1736,37 +1680,6 @@ static int init_subsys_clks(struct platform_device *pdev,
 			}
 			sub_clk_cnt++;
 		}
-	}
-
-	/* Keep both IMG bridges clocked through the ISP isolation handshake. */
-	if (!strcmp(prefix, "isp") && of_machine_is_compatible("mediatek,MT6895") &&
-	    of_property_present(of_root, "xaga,dt-ver")) {
-		static const u32 ids[] = { CLK_IMG_VCORE_GALS, CLK_IMG_GALS };
-		struct of_phandle_args spec = { .args_count = 1 };
-		int i, ret;
-
-		if (sub_clk_cnt + ARRAY_SIZE(ids) > MAX_SUBSYS_CLKS)
-			return -EINVAL;
-		spec.np = of_find_compatible_node(NULL, NULL, "mediatek,mt6895-imgsys_main");
-		if (!spec.np)
-			return -ENODEV;
-		for (i = 0; i < ARRAY_SIZE(ids); i++) {
-			struct clk *gate;
-
-			spec.args[0] = ids[i];
-			gate = of_clk_get_from_provider(&spec);
-			if (IS_ERR(gate)) {
-				of_node_put(spec.np);
-				return PTR_ERR(gate);
-			}
-			ret = devm_add_action_or_reset(&pdev->dev, xaga_put_img_clk, gate);
-			if (ret) {
-				of_node_put(spec.np);
-				return ret;
-			}
-			clk[sub_clk_cnt++] = gate;
-		}
-		of_node_put(spec.np);
 	}
 
 	return sub_clk_cnt;

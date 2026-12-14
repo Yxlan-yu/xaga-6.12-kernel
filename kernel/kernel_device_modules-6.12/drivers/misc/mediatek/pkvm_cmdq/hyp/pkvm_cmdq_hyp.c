@@ -6,7 +6,6 @@
 #include <linux/mailbox/mtk-cmdq-mailbox-ext.h>
 #include <linux/delay.h>
 #include <asm/kvm_pkvm_module.h>
-#include <asm/kvm_mmu.h>
 
 #include "cmdq_errno.h"
 #include "pkvm_cmdq_hyp.h"
@@ -2141,8 +2140,8 @@ static bool share_memory_to_hyp(uint64_t region_start, uint64_t region_size)
 	}
 	/* Pin those shared memory pages to hyp */
 	ret = pkvm_cmdq_ops->pin_shared_mem(
-		(void *)(hyp_phys_to_virt((phys_addr_t)region_start)),
-		(((void *)hyp_phys_to_virt((phys_addr_t)region_start)) +
+		(void *)(pkvm_cmdq_ops->hyp_va((phys_addr_t)region_start)),
+		(((void *)pkvm_cmdq_ops->hyp_va((phys_addr_t)region_start)) +
 		region_size));
 
 	if (ret) {
@@ -2219,11 +2218,11 @@ void cmdq_hyp_pkvm_iwc_submit(struct user_pt_regs *regs)
 #endif
 
 	pIwcMessage =
-		(struct iwcCmdqMessage_t *)(hyp_phys_to_virt((phys_addr_t)regs->regs[1]));
+		(struct iwcCmdqMessage_t *)(pkvm_cmdq_ops->hyp_va((phys_addr_t)regs->regs[1]));
 	msgex =
-		(struct iwcCmdqMessageEx_t *)(hyp_phys_to_virt((phys_addr_t)regs->regs[3]));
+		(struct iwcCmdqMessageEx_t *)(pkvm_cmdq_ops->hyp_va((phys_addr_t)regs->regs[3]));
 	msgex2 =
-		(struct iwcCmdqMessageEx2_t *)(hyp_phys_to_virt((phys_addr_t)regs->regs[5]));
+		(struct iwcCmdqMessageEx2_t *)(pkvm_cmdq_ops->hyp_va((phys_addr_t)regs->regs[5]));
 
 
 	CALL_FROM_OPS(puts, PFX_CMDQ_MSG "thread");

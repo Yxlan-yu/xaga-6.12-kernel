@@ -44,12 +44,6 @@
 
 static ktime_t start, end;
 const struct firmware *fw_entry = NULL;
-#ifdef XAGA_NVT_FW02
-static const struct firmware xaga_fw02 = {
-	.size = sizeof(xaga_nvt_data),
-	.data = xaga_nvt_data,
-};
-#endif
 static size_t fw_need_write_size = 0;
 static uint8_t *fwbuf = NULL;
 
@@ -300,10 +294,9 @@ return:
 *******************************************************/
 static void update_firmware_release(void)
 {
-#ifdef XAGA_NVT_FW02
-	if (fw_entry != &xaga_fw02)
-#endif
+	if (fw_entry) {
 		release_firmware(fw_entry);
+	}
 
 	fw_entry = NULL;
 }
@@ -327,14 +320,7 @@ static int32_t update_firmware_request(const char *filename)
 	while (1) {
 		NVT_LOG("filename is %s\n", filename);
 
-#ifdef XAGA_NVT_FW02
-		/* Only the matching panel may use the bundled runtime image. */
-		if (!strcmp(filename, "novatek_nt36672e_l16_fw02.bin")) {
-			fw_entry = &xaga_fw02;
-			ret = 0;
-		} else
-#endif
-			ret = request_firmware(&fw_entry, filename, &ts->client->dev);
+		ret = request_firmware(&fw_entry, filename, &ts->client->dev);
 		if (ret) {
 			NVT_ERR("firmware load failed, ret=%d\n", ret);
 			goto request_fail;

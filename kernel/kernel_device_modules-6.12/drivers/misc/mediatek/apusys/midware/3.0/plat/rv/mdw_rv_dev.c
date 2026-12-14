@@ -3,7 +3,6 @@
  * Copyright (c) 2021 MediaTek Inc.
  */
 
-#include <linux/of.h>
 #include <linux/rpmsg.h>
 #include "mdw_cmn.h"
 #include "mdw_trace.h"
@@ -13,16 +12,6 @@
 #define CREATE_TRACE_POINTS
 #include "mdw_rv_events.h"
 #include <linux/sched/clock.h>
-
-/* Xaga's MT6895 firmware uses the message before inf_id was added. */
-static size_t mdw_rv_wire_size(void)
-{
-	static_assert(offsetof(struct mdw_ipi_msg, inf_id) == 72);
-	if (of_machine_is_compatible("mediatek,MT6895") &&
-	    of_property_present(of_root, "xaga,dt-ver"))
-		return offsetof(struct mdw_ipi_msg, inf_id);
-	return sizeof(struct mdw_ipi_msg);
-}
 
 #define MDW_CMD_IPI_TIMEOUT (10*1000) //ms
 #define MDW_RV_DEV_MSG_IDR_MIN (1)
@@ -114,7 +103,7 @@ int mdw_rv_dev_dtime_handle(struct mdw_rv_dev *mrdev, struct mdw_cmd *c)
 
 	/* if old timer exist then delete */
 	if (timer_pending(&mrdev->power_off_timer))
-		timer_delete(&mrdev->power_off_timer);
+		del_timer(&mrdev->power_off_timer);
 
 	/* timer power off according to power_dtime */
 	timer_setup(&mrdev->power_off_timer, mdw_rv_dev_timer_callback, 0);
@@ -225,7 +214,7 @@ static int mdw_rv_dev_send_msg(struct mdw_rv_dev *mrdev, struct mdw_ipi_msg_sync
 	/* send & retry */
 	for (i = 0; i < cnt; i++) {
 		mdw_trace_begin("apumdw:send_ipi|msg:0x%llu", s_msg->msg.sync_id);
-		ret = rpmsg_send(mrdev->ept, &s_msg->msg, mdw_rv_wire_size());
+		ret = rpmsg_send(mrdev->ept, &s_msg->msg, sizeof(s_msg->msg));
 		mdw_trace_end();
 
 		/* send busy, retry */
@@ -413,9 +402,6 @@ static int mdw_rv_callback(struct rpmsg_device *rpdev, void *data,
 	struct mdw_rv_dev *mrdev = (struct mdw_rv_dev *)priv;
 	uint64_t ts1 = 0, ts2 = 0;
 
-	if (len != mdw_rv_wire_size())
-		return -EMSGSIZE;
-
 	mdw_drv_debug("callback msg(%d/0x%llu)\n", msg->id, msg->sync_id);
 
 	ts1 = sched_clock();
@@ -428,7 +414,7 @@ static int mdw_rv_callback(struct rpmsg_device *rpdev, void *data,
 	if (!s_msg) {
 		mdw_drv_err("get ipi msg fail(0x%llu)", msg->sync_id);
 	} else {
-		memcpy(&s_msg->msg, msg, len);
+		memcpy(&s_msg->msg, msg, sizeof(*msg));
 	}
 	mutex_unlock(&mrdev->msg_mtx);
 
@@ -705,7 +691,7 @@ void mdw_rv_dev_deinit(struct mdw_device *mdev)
 	mdev->allocator->free(mdev->allocator, mrdev->stat_buf);
 	rpmsg_destroy_ept(mrdev->ept);
 	if (timer_pending(&mrdev->power_off_timer))
-		timer_delete(&mrdev->power_off_timer);
+		del_timer(&mrdev->power_off_timer);
 	kfree(mrdev);
 	mdev->dev_specific = NULL;
 }

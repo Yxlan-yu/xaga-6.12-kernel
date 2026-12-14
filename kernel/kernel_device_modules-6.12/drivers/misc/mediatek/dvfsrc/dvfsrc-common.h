@@ -25,7 +25,7 @@
 #define MTK_SIP_VCOREFS_FB_ACTION     8
 #define MTK_SIP_VCOREFS_QOS_MODE      32
 
-#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DVFSRC)
+#if IS_ENABLED(CONFIG_MTK_DVFSRC)
 extern void register_dvfsrc_opp_handler(int (*handler)(u32 id));
 extern void register_dvfsrc_debug_handler(int (*handler)(u32 id));
 extern int mtk_dvfsrc_query_debug_info(u32 id);
@@ -48,7 +48,7 @@ static inline void register_dvfsrc_ceiling_opp_handler(int (*handler)(u32 id))
 { }
 static int mtk_dvfsrc_set_ceiling_freq(u8 user, u8 ddr_opp)
 { return 0; }
-#endif /* CONFIG_DEVICE_MODULES_MTK_DVFSRC */
+#endif /* CONFIG_MTK_DVFSRC */
 #endif
 
 extern int __init mtk_dvfsrc_met_init(void);

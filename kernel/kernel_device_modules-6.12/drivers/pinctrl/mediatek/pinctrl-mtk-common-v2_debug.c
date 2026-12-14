@@ -22,12 +22,10 @@
 
 static const char *pinctrl_paris_modname = MTK_PINCTRL_DEV;
 static struct mtk_pinctrl *g_hw;
-/* Linux 6.18 keeps the dynamic GPIO base private to gpiolib.c. */
-#define MTK_GPIO_DYNAMIC_BASE 512
 
 static void mtk_gpio_find_mtk_pinctrl_dev(void)
 {
-	unsigned int pin = MTK_GPIO_DYNAMIC_BASE;
+	unsigned int pin = GPIO_DYNAMIC_BASE;
 	struct gpio_desc *gdesc;
 	struct mtk_pinctrl *hw;
 
@@ -497,7 +495,7 @@ static int mtk_gpio_init_procfs(void)
 	struct proc_dir_entry *proc_entry = NULL;
 	struct mtk_pinctrl *hw = NULL;
 	struct gpio_desc *gdesc;
-	unsigned int pin = MTK_GPIO_DYNAMIC_BASE;
+	unsigned int pin = GPIO_DYNAMIC_BASE;
 	kuid_t uid;
 	kgid_t gid;
 

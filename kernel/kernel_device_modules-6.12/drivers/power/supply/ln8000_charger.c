@@ -1498,7 +1498,7 @@ static int ln8000_parse_dt(struct ln8000_info *info)
 	}
 	ln_info("ln8000_irq_gpio=%d\n", pdata->irq_gpio);
 
-	ret = devm_gpio_request_one(dev, pdata->irq_gpio, GPIOF_IN, dev_name(dev));
+	ret = devm_gpio_request(dev, pdata->irq_gpio, dev_name(dev));
 	if (ret) {
 		ln_err("%s failed to request gpio\n", __func__);
 		return ret;
@@ -1560,7 +1560,7 @@ static int ln8000_parse_dt(struct ln8000_info *info)
 static int ln8000_psy_register(struct ln8000_info *info)
 {
 	info->psy_cfg.drv_data = info;
-	info->psy_cfg.fwnode = dev_fwnode(&info->client->dev);
+	info->psy_cfg.of_node  = info->client->dev.of_node;
 
 	// if (info->dev_role == LN8000_MASTER)
 	// 	info->psy_desc.name = "cp_master";

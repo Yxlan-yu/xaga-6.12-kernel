@@ -19,7 +19,7 @@
 #include <mtk_qos_share.h>
 #endif
 
-#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DVFSRC)
+#if IS_ENABLED(CONFIG_MTK_DVFSRC)
 #include <dvfsrc-exp.h>
 #endif
 
@@ -254,7 +254,7 @@ void perf_tracker(u64 wallclock,
 #endif
 
 	/* dram freq */
-#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DVFSRC)
+#if IS_ENABLED(CONFIG_MTK_DVFSRC)
 	dram_rate = mtk_dvfsrc_query_opp_info(MTK_DVFSRC_CURR_DRAM_KHZ);
 	dram_rate = dram_rate / 1000;
 	/* vcore  */

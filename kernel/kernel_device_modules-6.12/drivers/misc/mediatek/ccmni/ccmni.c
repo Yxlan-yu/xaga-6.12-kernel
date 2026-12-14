@@ -22,7 +22,6 @@
  *   Anny.Hu(mtk80401)
  *
  ****************************************************************************/
-#include <net/gro.h>
 #include <linux/netdevice.h>
 #include <linux/etherdevice.h>
 #include <linux/ip.h>
@@ -272,13 +271,13 @@ static inline unsigned int napi_gro_list_flush(struct ccmni_instance *ccmni)
 	unsigned int rx_count;
 
 	napi = ccmni->napi;
-	rx_count = napi->gro.rx_count;
+	rx_count = napi->rx_count;
 
 	napi_gro_flush(napi, false);
-	if (napi->gro.rx_count) {
-		netif_receive_skb_list(&napi->gro.rx_list);
-		INIT_LIST_HEAD(&napi->gro.rx_list);
-		napi->gro.rx_count = 0;
+	if (napi->rx_count) {
+		netif_receive_skb_list(&napi->rx_list);
+		INIT_LIST_HEAD(&napi->rx_list);
+		napi->rx_count = 0;
 	}
 
 	return rx_count;
@@ -1074,7 +1073,7 @@ static int ccmni_napi_poll(struct napi_struct *napi, int budget)
 	struct ccmni_instance *ccmni =
 		(struct ccmni_instance *)netdev_priv(napi->dev);
 
-	timer_delete(ccmni->timer);
+	del_timer(ccmni->timer);
 	return 0;
 #endif
 }
@@ -1083,7 +1082,7 @@ static int ccmni_napi_poll(struct napi_struct *napi, int budget)
 static void ccmni_napi_poll_timeout(struct timer_list *t)
 {
 	//struct ccmni_instance *ccmni = (struct ccmni_instance *)data;
-	//struct ccmni_instance *ccmni = timer_container_of(ccmni, t, timer);
+	//struct ccmni_instance *ccmni = from_timer(ccmni, t, timer);
 
 	//netdev_dbg(dev,
 	//	"CCMNI%d lost NAPI polling\n", ccmni->index);

@@ -1726,25 +1726,14 @@ static int mtk_dvfsrc_probe(struct platform_device *pdev)
 	dvfsrc->curr_opps = &dvfsrc->dvd->opps_desc[dvfsrc->dram_type];
 	platform_set_drvdata(pdev, dvfsrc);
 
-	{
-		int irq = platform_get_irq_optional(pdev, 0);
-
-		if (irq == -ENXIO || irq == -EINVAL) {
-			dev_info(dvfsrc->dev, "DVFSRC timeout IRQ absent in DT, continuing without it\n");
-			ret = 0;
-		} else if (irq < 0) {
-			ret = irq;
-		} else {
-			ret = devm_request_threaded_irq(dvfsrc->dev, irq, NULL,
-					mtk_dvfsrc_irq_handler_thread,
+	ret = devm_request_threaded_irq(dvfsrc->dev, platform_get_irq(pdev, 0),
+					NULL, mtk_dvfsrc_irq_handler_thread,
 					IRQF_ONESHOT | IRQF_TRIGGER_NONE,
 					"dvfsrc", dvfsrc);
-		}
-		if (!ret && irq > 0) {
-			dvfsrc->irq_counter = 0;
-			dvfsrc_write(dvfsrc, DVFSRC_INT_EN, dvfsrc_read(dvfsrc, DVFSRC_INT_EN) | 0x2);
-			dev_info(dvfsrc->dev, "DVFSRC IRQ Enable\n");
-		}
+	if (!ret) {
+		dvfsrc->irq_counter = 0;
+		dvfsrc_write(dvfsrc, DVFSRC_INT_EN, dvfsrc_read(dvfsrc, DVFSRC_INT_EN) | 0x2);
+		dev_info(dvfsrc->dev, "DVFSRC IRQ Enable\n");
 	}
 
 	dvfsrc->regulator = platform_device_register_data(dvfsrc->dev,
@@ -2561,7 +2550,7 @@ static int __init mtk_dvfsrc_init(void)
 	return platform_driver_register(&mtk_dvfsrc_driver);
 }
 
-#if IS_BUILTIN(CONFIG_DEVICE_MODULES_MTK_DVFSRC)
+#if IS_BUILTIN(CONFIG_MTK_DVFSRC)
 module_init(mtk_dvfsrc_init);
 #else
 subsys_initcall(mtk_dvfsrc_init);

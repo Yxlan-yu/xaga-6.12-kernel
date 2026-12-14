@@ -4,7 +4,6 @@
  */
 
 #include <linux/cpumask.h>
-#include <soc/mediatek/mt6895-apu-iommu.h>
 #include <linux/delay.h>
 #include <linux/device.h>
 #include <linux/interrupt.h>
@@ -452,16 +451,6 @@ iommu_get_error:
 		goto error_put_iommu_dev;
 	}
 
-	if (of_property_present(of_root, "xaga,dt-ver")) {
-		ret = mt6895_apu_iommu_restore(apu->apu_iommu0);
-		if (!ret)
-			ret = mt6895_apu_iommu_restore(apu->apu_iommu1);
-		if (ret) {
-			pm_runtime_put_sync(apu->dev);
-			goto error_put_iommu_dev;
-		}
-	}
-
 	return 0;
 
 error_put_iommu_dev:
@@ -600,11 +589,6 @@ static int mt6895_irq_affin_init(struct mtk_apu *apu)
 	irq_set_affinity_hint(apu->mbox0_irq_number, &normal_cpus);
 
 	return 0;
-}
-
-static int mt6895_irq_affin_clear(struct mtk_apu *apu)
-{
-	return irq_set_affinity_hint(apu->mbox0_irq_number, NULL);
 }
 
 static int mt6895_irq_affin_set(struct mtk_apu *apu)
@@ -778,7 +762,6 @@ const struct mtk_apu_platdata mt6895_platdata = {
 		.power_on = mt6895_apu_power_on,
 		.power_off = mt6895_apu_power_off,
 		.irq_affin_init = mt6895_irq_affin_init,
-		.irq_affin_clear = mt6895_irq_affin_clear,
 		.irq_affin_set = mt6895_irq_affin_set,
 		.irq_affin_unset = mt6895_irq_affin_unset,
 	},

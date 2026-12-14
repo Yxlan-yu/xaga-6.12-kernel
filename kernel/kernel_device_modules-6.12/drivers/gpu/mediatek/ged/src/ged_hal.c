@@ -3,7 +3,6 @@
  * Copyright (c) 2019 MediaTek Inc.
  */
 
-#include "mtk_disp_notify.h"
 #include <linux/version.h>
 #include <linux/io.h>
 #include <linux/mm.h>
@@ -1209,20 +1208,21 @@ static struct notifier_block ged_fb_notifier;
 static int ged_fb_notifier_callback(struct notifier_block *self,
 	unsigned long event, void *data)
 {
+	struct fb_event *evdata = data;
 	int blank;
 
 	/* If we aren't interested in this event, skip it immediately ... */
-	if (!data || event != MTK_DISP_EVENT_BLANK)
+	if (event != FB_EVENT_BLANK)
 		return 0;
 
-	blank = *(int *)data;
+	blank = *(int *)evdata->data;
 
 	switch (blank) {
-	case MTK_DISP_BLANK_UNBLANK:
+	case FB_BLANK_UNBLANK:
 		g_ui32EventStatus |= GED_EVENT_LCD;
 		ged_dvfs_probe_signal(GED_GAS_SIGNAL_EVENT);
 		break;
-	case MTK_DISP_BLANK_POWERDOWN:
+	case FB_BLANK_POWERDOWN:
 		g_ui32EventStatus &= ~GED_EVENT_LCD;
 		ged_dvfs_probe_signal(GED_GAS_SIGNAL_EVENT);
 		break;
@@ -3115,7 +3115,7 @@ GED_ERROR ged_hal_init(void)
 	}
 
 	ged_fb_notifier.notifier_call = ged_fb_notifier_callback;
-	if (mtk_disp_notifier_register("ged", &ged_fb_notifier))
+	if (fb_register_client(&ged_fb_notifier))
 		GED_LOGE("Register fb_notifier fail!\n");
 
 	err = ged_sysfs_create_file(hal_kobj, &kobj_attr_eb_dvfs_policy);
@@ -3440,7 +3440,6 @@ ERROR:
 //-----------------------------------------------------------------------------
 void ged_hal_exit(void)
 {
-	mtk_disp_notifier_unregister(&ged_fb_notifier);
 	ged_sysfs_remove_file(hal_kobj, &kobj_attr_eb_dvfs_policy);
 	ged_sysfs_remove_file(hal_kobj, &kobj_attr_eb_dvfs_kpi);
 	ged_sysfs_remove_file(hal_kobj, &kobj_attr_v_table);

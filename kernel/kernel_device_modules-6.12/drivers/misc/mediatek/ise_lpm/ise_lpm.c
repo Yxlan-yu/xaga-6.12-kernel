@@ -25,7 +25,7 @@
 #include <linux/proc_fs.h>
 #include <linux/interconnect.h>
 
-#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DVFSRC)
+#if IS_ENABLED(CONFIG_MTK_DVFSRC)
 #include "dvfsrc-exp.h"
 #endif
 
@@ -389,7 +389,7 @@ static void ise_lpm_send_wq(enum ise_lpm_wq_cmd cmd)
 static void ise_lpm_timeout(struct timer_list *t)
 {
 	ise_lpm_send_wq(ISE_LPM_FREERUN);
-	timer_delete(&ise_lpm_timer);
+	del_timer(&ise_lpm_timer);
 }
 
 static void ise_lpm_pwr_off_cb(struct timer_list *t)
@@ -575,7 +575,7 @@ static int ise_lpm_probe(struct platform_device *pdev)
 					PTR_ERR(ise_perf_path));
 			return -EINVAL;
 		}
-#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DVFSRC)
+#if IS_ENABLED(CONFIG_MTK_DVFSRC)
 		ise_perf_num = of_count_phandle_with_args(pdev->dev.of_node,
 							"required-opps", NULL);
 		ise_perf_vote_bw = dvfsrc_get_required_opp_peak_bw(pdev->dev.of_node, 0);

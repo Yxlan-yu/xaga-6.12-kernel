@@ -116,18 +116,6 @@ inline uint32_t msg_len_of_type(const uint8_t data_type)
 }
 
 
-static int send_hal_ipi_msg(struct ipi_msg_t *msg)
-{
-	const u8 hal_task = msg->task_scene;
-	int ret;
-
-	/* Keep HAL indices for DMA regions and copyout, native indices for ACKs. */
-	msg->task_scene = audio_ipi_hal_task(hal_task);
-	ret = audio_send_ipi_filled_msg(msg);
-	msg->task_scene = hal_task;
-	return ret;
-}
-
 static int parsing_ipi_msg_from_user_space(
 	void __user *user_data_ptr,
 	uint8_t data_type)
@@ -259,7 +247,7 @@ static int parsing_ipi_msg_from_user_space(
 	}
 
 	/* sent message */
-	retval = send_hal_ipi_msg(&ipi_msg);
+	retval = audio_send_ipi_filled_msg(&ipi_msg);
 	if (retval != 0) {
 		pr_notice("audio_send_ipi_filled_msg error!!");
 		goto parsing_exit;
@@ -567,7 +555,7 @@ static long audio_ipi_ioctl(
 		else {
 			retval = copy_to_user((void __user *)arg,
 					      g_audio_task_info,
-					      sizeof(*g_audio_task_info) * audio_ipi_hal_count());
+					      sizeof(g_audio_task_info));
 		}
 		if (retval) {
 			pr_info("task info copy_to_user err");
@@ -678,20 +666,16 @@ static int __init audio_ipi_init(void)
 	if (is_audio_scp_support())
 		scp_A_register_notify_wrap(&audio_ctrl_notifier_scp);
 
-	for (task_id = 0; task_id < audio_ipi_hal_count(); task_id++) {
+	for (task_id = 0; task_id < TASK_SCENE_SIZE; task_id++) {
 		task_info = &g_audio_task_info[task_id];
 
-		dsp_id = audio_get_dsp_id(audio_ipi_hal_task(task_id));
+		dsp_id = audio_get_dsp_id(task_id);
 
 		task_info->dsp_id = dsp_id;
 		task_info->is_dsp_support = is_audio_dsp_support(dsp_id);
 		task_info->is_adsp = is_audio_use_adsp(dsp_id);
 		task_info->is_scp = is_audio_use_scp(dsp_id);
 		task_info->task_ctrl = get_audio_controller_task(dsp_id);
-		if (audio_ipi_hal_count() == 32 &&
-		    task_info->task_ctrl >= TASK_SCENE_AUDIO_CONTROLLER_HIFI3_A &&
-		    task_info->task_ctrl <= TASK_SCENE_AUDIO_CONTROLLER_CM4)
-			task_info->task_ctrl += 27 - TASK_SCENE_AUDIO_CONTROLLER_HIFI3_A;
 	}
 
 	ret = misc_register(&audio_ipi_device);

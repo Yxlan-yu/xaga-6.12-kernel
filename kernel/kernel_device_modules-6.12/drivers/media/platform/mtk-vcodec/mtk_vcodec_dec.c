@@ -695,7 +695,7 @@ static void mtk_vdec_lpw_init_timer(struct mtk_vcodec_ctx *ctx)
 
 static void mtk_vdec_lpw_deinit_timer(struct mtk_vcodec_ctx *ctx)
 {
-	timer_delete_sync(&ctx->lpw_timer);
+	del_timer_sync(&ctx->lpw_timer);
 }
 
 static void mtk_vdec_lpw_reset_start(struct mtk_vcodec_ctx *ctx)
@@ -843,7 +843,7 @@ static void mtk_vdec_lpw_stop_timer(struct mtk_vcodec_ctx *ctx, bool need_lock)
 		spin_lock_irqsave(&ctx->lpw_lock, flags);
 
 	if (ctx->lpw_timer_wait) {
-		timer_delete(&ctx->lpw_timer);
+		del_timer(&ctx->lpw_timer);
 		ctx->lpw_timer_wait = false;
 		vcodec_trace_tid_count(ctx->trace_count_tgid, 0, "VDEC-%d-timer", ctx->id);
 	}
@@ -6031,5 +6031,5 @@ int mtk_vdec_lock(struct mtk_vcodec_ctx *ctx, u32 hw_id)
 	return ret;
 }
 
-MODULE_IMPORT_NS("DMA_BUF");
+MODULE_IMPORT_NS(DMA_BUF);
 MODULE_LICENSE("GPL v2");

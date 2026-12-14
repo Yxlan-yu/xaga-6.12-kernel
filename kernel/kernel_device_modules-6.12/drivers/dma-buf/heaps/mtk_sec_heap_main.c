@@ -781,6 +781,7 @@ static int mtk_sec_heap_dma_buf_get_flags(struct dma_buf *dmabuf,
 
 const struct dma_buf_ops sec_buf_region_ops = {
 	/* one attachment can only map once */
+	.cache_sgt_mapping = 1,
 	.attach = mtk_sec_heap_attach,
 	.detach = mtk_sec_heap_detach,
 	.map_dma_buf = mtk_sec_heap_region_map_dma_buf,
@@ -791,6 +792,7 @@ const struct dma_buf_ops sec_buf_region_ops = {
 
 const struct dma_buf_ops sec_buf_page_ops = {
 	/* one attachment can only map once */
+	.cache_sgt_mapping = 1,
 	.attach = mtk_sec_heap_attach,
 	.detach = mtk_sec_heap_detach,
 	.map_dma_buf = mtk_sec_heap_page_map_dma_buf,
@@ -1357,6 +1359,5 @@ static void __exit mtk_sec_heap_exit(void)
 MODULE_SOFTDEP("pre: apusys");
 module_init(mtk_sec_heap_init);
 module_exit(mtk_sec_heap_exit);
-MODULE_IMPORT_NS("DMA_BUF");
-MODULE_IMPORT_NS("DMA_BUF_HEAP");
+MODULE_IMPORT_NS(DMA_BUF);
 MODULE_LICENSE("GPL v2");

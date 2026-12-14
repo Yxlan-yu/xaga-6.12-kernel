@@ -43,6 +43,23 @@ static struct mrdump_mini_elf_header *mrdump_mini_ehdr;
 
 
 #ifdef CONFIG_MODULES
+struct module_sect_attr {
+	struct bin_attribute battr;
+	unsigned long address;
+};
+
+struct module_sect_attrs {
+	struct attribute_group grp;
+	unsigned int nsections;
+	struct module_sect_attr attrs[];
+};
+
+struct module_notes_attrs {
+	struct kobject *dir;
+	unsigned int notes;
+	struct bin_attribute attrs[];
+};
+
 #define MAX_KO_NAME_LEN 40
 #define MAX_KO_NUM 800
 #define LEN_BUILD_ID 20
@@ -69,23 +86,56 @@ static spinlock_t kolist_lock;
 
 static void fill_ko_list(unsigned int idx, struct module *mod)
 {
-	struct ko_info *info;
+	unsigned long text_addr = 0;
+	unsigned long init_addr = 0;
+	const void *build_id;
+	struct elf_note *note;
+	int i, search_nm, build_id_sz = 0;
 
-	if (idx >= MAX_KO_NUM || !mod)
+	if (idx >= MAX_KO_NUM)
 		return;
 
-	/* Section and note sysfs layouts are private to the module loader. */
-	info = &ko_info_list[idx];
-	memset(info, 0, sizeof(*info));
-	strscpy(info->name, mod->name, sizeof(info->name));
-	info->text_addr = (unsigned long)mod->mem[MOD_TEXT].base;
-	info->init_text_addr = (unsigned long)mod->mem[MOD_INIT_TEXT].base;
-	info->core_size = mod->mem[MOD_TEXT].size;
-	info->init_size = mod->mem[MOD_INIT_TEXT].size;
-#ifdef CONFIG_STACKTRACE_BUILD_ID
-	memcpy(info->build_id, mod->build_id,
-	       min(sizeof(info->build_id), sizeof(mod->build_id)));
-#endif
+	if (mod->sect_attrs == NULL)
+		return;
+
+	search_nm = 2;
+	for (i = 0; i < mod->sect_attrs->nsections; i++) {
+		if (!strcmp(mod->sect_attrs->attrs[i].battr.attr.name,
+			    ".text")) {
+			text_addr = mod->sect_attrs->attrs[i].address;
+			search_nm--;
+		} else if (!strcmp(mod->sect_attrs->attrs[i].battr.attr.name,
+				   ".init.text")) {
+			init_addr = mod->sect_attrs->attrs[i].address;
+			search_nm--;
+		}
+		if (!search_nm)
+			break;
+	}
+
+	for (i = 0; i < mod->notes_attrs->notes; i++) {
+		if (!strcmp(mod->notes_attrs->attrs[i].attr.name,
+			    ".note.gnu.build-id")) {
+			note = mod->notes_attrs->attrs[i].private;
+			build_id = (void *)round_up(((unsigned long)(note + 1)
+						     + note->n_namesz), 4);
+			build_id_sz = note->n_descsz;
+			break;
+		}
+	}
+
+	if (snprintf(ko_info_list[idx].name,
+		    MAX_KO_NAME_LEN, "%s", mod->name) > 0) {
+		ko_info_list[idx].text_addr = text_addr;
+		ko_info_list[idx].init_text_addr = init_addr;
+		ko_info_list[idx].core_size = mod->mem[MOD_TEXT].size;
+		ko_info_list[idx].init_size = mod->mem[MOD_INIT_TEXT].size;
+		if (build_id_sz && build_id_sz <= LEN_BUILD_ID)
+			memcpy(ko_info_list[idx].build_id, build_id,
+					build_id_sz);
+	} else {
+		memset(&ko_info_list[i], 0, sizeof(struct ko_info));
+	}
 }
 
 void load_ko_addr_list(struct module *module)
@@ -824,4 +874,4 @@ int mini_rdump_reserve_memory(struct reserved_mem *rmem)
 
 RESERVEDMEM_OF_DECLARE(reserve_memory_minirdump, "mediatek,minirdump",
 		       mini_rdump_reserve_memory);
-MODULE_IMPORT_NS("VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver");
+MODULE_IMPORT_NS(VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver);

@@ -85,13 +85,13 @@ out:
 
 void ufsm_scsi_unblock_requests(struct ufs_hba *hba)
 {
-	if (atomic_dec_and_test(&((struct ufs_mtk_host *)ufshcd_get_variant(hba))->scsi_block_reqs_cnt))
+	if (atomic_dec_and_test(&hba->scsi_block_reqs_cnt))
 		scsi_unblock_requests(hba->host);
 }
 
 void ufsm_scsi_block_requests(struct ufs_hba *hba)
 {
-	if (atomic_inc_return(&((struct ufs_mtk_host *)ufshcd_get_variant(hba))->scsi_block_reqs_cnt) == 1)
+	if (atomic_inc_return(&hba->scsi_block_reqs_cnt) == 1)
 		scsi_block_requests(hba->host);
 }
 

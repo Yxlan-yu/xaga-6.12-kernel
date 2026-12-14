@@ -365,7 +365,7 @@ static int pmsr_procfs_init(void)
 
 static enum hrtimer_restart pmsr_timer_handle(struct hrtimer *timer)
 {
-	hrtimer_forward_now(timer,
+	hrtimer_forward(timer, timer->base->get_time(),
 			ns_to_ktime(timer_window_len * NSEC_PER_USEC));
 
 	return HRTIMER_RESTART;
@@ -379,7 +379,8 @@ static int __init pmsr_init(void)
 	/* register ipi for AP2SSPM communication */
 	pmsr_ipi_init();
 
-	hrtimer_setup(&pmsr_timer, pmsr_timer_handle, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+	hrtimer_init(&pmsr_timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+	pmsr_timer.function = pmsr_timer_handle;
 
 	return 0;
 }

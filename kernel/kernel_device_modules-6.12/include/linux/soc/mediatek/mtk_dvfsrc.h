@@ -22,7 +22,7 @@
 #define MTK_DVFSRC_CMD_DRAM_LEVEL_QUERY	2
 #define MTK_DVFSRC_CMD_CURR_LEVEL_QUERY	3
 
-#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DVFSRC)
+#if IS_ENABLED(CONFIG_MTK_DVFSRC)
 void mtk_dvfsrc_send_request(const struct device *dev, u32 cmd, u64 data);
 int mtk_dvfsrc_query_info(const struct device *dev, u32 cmd, int *data);
 #else
@@ -33,6 +33,6 @@ static inline int mtk_dvfsrc_query_info(const struct device *dev, u32 cmd,
 					int *data)
 { return -ENODEV; }
 
-#endif /* CONFIG_DEVICE_MODULES_MTK_DVFSRC */
+#endif /* CONFIG_MTK_DVFSRC */
 
 #endif

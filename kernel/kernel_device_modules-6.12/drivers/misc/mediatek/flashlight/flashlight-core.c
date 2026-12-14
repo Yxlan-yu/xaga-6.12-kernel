@@ -523,12 +523,6 @@ static int flashlight_update_charger_status(struct flashlight_dev *fdev)
 		return -EINVAL;
 	}
 
-	/* KTD2687 has no charge-ready query. Use the status maintained
-	 * by the flashlight core, including any userspace updates.
-	 */
-	if (!strncmp(fdev->dev_id.name, "ktd2687-led", 11))
-		return 0;
-
 	/* ioctl */
 	fl_dev_arg.channel = fdev->dev_id.channel;
 	if (fdev->ops->flashlight_ioctl(FLASH_IOC_IS_CHARGER_READY,

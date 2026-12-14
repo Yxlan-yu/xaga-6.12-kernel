@@ -50,9 +50,9 @@ static int platform_fpsgo_probe(struct platform_device *pdev)
 		FPSGO_LOGE("%s unable to get bw_path\n", __func__);
 	}
 
-#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DVFSRC)
+#if IS_ENABLED(CONFIG_MTK_DVFSRC)
 		peak_bw = dvfsrc_get_required_opp_peak_bw(node, 0);
-#endif /* CONFIG_DEVICE_MODULES_MTK_DVFSRC */
+#endif /* CONFIG_MTK_DVFSRC */
 
 	ret = of_property_read_u32(node,
 			 "gcc-enable", &retval);

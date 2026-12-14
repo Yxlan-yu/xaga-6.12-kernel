@@ -322,12 +322,6 @@ static inline struct arm_smmu_domain *to_smmu_domain(struct iommu_domain *dom)
 	return container_of(dom, struct arm_smmu_domain, domain);
 }
 
-/* Feature indices used by the MTK firmware and vendor callbacks. */
-enum iommu_dev_features {
-	IOMMU_DEV_FEAT_SVA,
-	IOMMU_DEV_FEAT_IOPF,
-};
-
 struct mtk_smmuv3_ops {
 	struct iommu_ops iommu_ops;
 

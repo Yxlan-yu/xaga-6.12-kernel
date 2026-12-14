@@ -74,14 +74,9 @@ static int __apu_run(struct rproc *rproc)
 		return -EINVAL;
 	}
 
-	if (!(apu->platdata->flags & F_FAST_ON_OFF)) {
-		ret = hw_ops->power_on(apu);
-		if (ret < 0)
-			return dev_err_probe(dev, ret, "APU power-on failed\n");
-	}
-	ret = hw_ops->start(apu);
-	if (ret < 0)
-		goto stop;
+	if ((apu->platdata->flags & F_FAST_ON_OFF) == 0)
+		hw_ops->power_on(apu);
+	hw_ops->start(apu);
 
 	/* check if boot success */
 	ktime_get_ts64(&begin);
@@ -95,15 +90,19 @@ static int __apu_run(struct rproc *rproc)
 
 	if (ret == 0) {
 		dev_info(dev, "APU initialization timeout!!\n");
-		ret = -ETIMEDOUT;
+		/*
+		 * don't return error here ret = -ETIME;
+		 * and use APUSYS_RV_TIMEOUT instead of
+		 * APUSYS_RV_BOOT_TIMEOUT to dump more info *
+		 */
 		if ((apu->platdata->flags & F_BRINGUP) == 0)
 			apu_regdump();
 		apu->bypass_pwr_off_chk = true;
 		apusys_rv_aee_warn("APUSYS_RV", "APUSYS_RV_TIMEOUT");
 		goto stop;
 	}
-	if (ret < 0)
-		goto stop;
+	if (ret == -ERESTARTSYS)
+		dev_info(dev, "wait APU interrupted by a signal!!\n");
 
 	delta = timespec64_sub(end, begin);
 	dev_info(dev,
@@ -572,9 +571,10 @@ static int apu_probe(struct platform_device *pdev)
 		goto remove_apu_excep;
 	}
 
-	/* Detached auto-boot completes synchronously in rproc_add().
-	 * Keep the core's attached state after the firmware handshake.
-	 */
+	/* to avoid running state being changed through rproc sysfs/debugfs */
+	if ((data->flags & F_PRELOAD_FIRMWARE) && (data->flags & F_AUTO_BOOT))
+		rproc->state = RPROC_OFFLINE;
+
 	if ((data->flags & F_FAST_ON_OFF) == 0) {
 		pm_runtime_put_sync(&pdev->dev);
 		if (data->flags & F_AUTO_BOOT)

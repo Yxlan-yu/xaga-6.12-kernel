@@ -36,10 +36,10 @@
 
 #include <linux/of.h>
 #include <linux/of_address.h>
-#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DVFSRC)
+#if IS_ENABLED(CONFIG_MTK_DVFSRC)
 #include <linux/soc/mediatek/mtk_dvfsrc.h>
 #include <dvfsrc-exp.h>
-#endif /* CONFIG_DEVICE_MODULES_MTK_DVFSRC */
+#endif /* CONFIG_MTK_DVFSRC */
 #include "mtk_cm_mgr_mt6765.h"
 #include "mtk_cm_mgr_common.h"
 #include "mtk_cm_mgr_data_mt6765.h"
@@ -670,21 +670,21 @@ static void cm_mgr_set_dram_level(int level)
 		dram_level = 0;
 	else
 		dram_level = level;
-#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DVFSRC)
+#if IS_ENABLED(CONFIG_MTK_DVFSRC)
 	dvfsrc_set_power_model_ddr_request(&(dvfsrc_pdev->dev), dram_level);
 	//icc_set_bw(cm_mgr_polling_bw_path, 0, cm_mgr_get_perfs(dram_level));
-#endif /* CONFIG_DEVICE_MODULES_MTK_DVFSRC */
+#endif /* CONFIG_MTK_DVFSRC */
 }
 
 static int cm_mgr_get_dram_opp(void)
 {
 	int dram_opp_cur;
 
-#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DVFSRC)
+#if IS_ENABLED(CONFIG_MTK_DVFSRC)
 	dram_opp_cur = mtk_dvfsrc_query_opp_info(MTK_DVFSRC_CURR_DRAM_OPP);
 #else
 	dram_opp_cur = 0;
-#endif /* CONFIG_DEVICE_MODULES_MTK_DVFSRC */
+#endif /* CONFIG_MTK_DVFSRC */
 	if (dram_opp_cur < 0 || dram_opp_cur > CM_MGR_EMI_OPP)
 		dram_opp_cur = 0;
 
@@ -1207,7 +1207,7 @@ cm_mgr_opp_end:
 					USE_TIMER_CHECK_TIME;
 				mod_timer(&cm_mgr_timer, expires);
 			} else {
-				timer_delete(&cm_mgr_timer);
+				del_timer(&cm_mgr_timer);
 			}
 		}
 #endif /* USE_TIMER_CHECK */
@@ -1277,9 +1277,9 @@ static int platform_cm_mgr_probe(struct platform_device *pdev)
 	int ret;
 	struct device_node *node = pdev->dev.of_node;
 	struct device_node *dvfsrc_node = NULL;
-#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DVFSRC)
+#if IS_ENABLED(CONFIG_MTK_DVFSRC)
 	int i;
-#endif /* CONFIG_DEVICE_MODULES_MTK_DVFSRC */
+#endif /* CONFIG_MTK_DVFSRC */
 
 	cm_pdev = pdev;
 	ret = cm_mgr_common_init();
@@ -1320,12 +1320,12 @@ static int platform_cm_mgr_probe(struct platform_device *pdev)
 			goto ERROR;
 		}
 
-#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DVFSRC)
+#if IS_ENABLED(CONFIG_MTK_DVFSRC)
 		for (i = 0; i < cm_mgr_num_perf; i++) {
 			cm_mgr_perfs[i] =
 				dvfsrc_get_required_opp_peak_bw(node, i);
 		}
-#endif /* CONFIG_DEVICE_MODULES_MTK_DVFSRC */
+#endif /* CONFIG_MTK_DVFSRC */
 		cm_mgr_num_array = cm_mgr_num_perf - 1;
 	} else
 		cm_mgr_num_array = 0;

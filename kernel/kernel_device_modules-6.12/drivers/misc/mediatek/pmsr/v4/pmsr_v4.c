@@ -704,7 +704,7 @@ static int pmsr_procfs_init(void)
 
 static enum hrtimer_restart pmsr_timer_handle(struct hrtimer *timer)
 {
-	hrtimer_forward_now(timer,
+	hrtimer_forward(timer, timer->base->get_time(),
 			ns_to_ktime(timer_window_len * NSEC_PER_USEC));
 
 	queue_delayed_work(pmsr_tool_forcereq, &pmsr_tool_forcereq_work, 0);
@@ -761,7 +761,8 @@ static int __init pmsr_init(void)
 	/* create debugfs node */
 	pmsr_procfs_init();
 
-	hrtimer_setup(&pmsr_timer, pmsr_timer_handle, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+	hrtimer_init(&pmsr_timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+	pmsr_timer.function = pmsr_timer_handle;
 
 	if (!pmsr_tool_forcereq) {
 		pmsr_tool_forcereq = alloc_workqueue("pmsr_tool_forcereq", WQ_HIGHPRI, 0);

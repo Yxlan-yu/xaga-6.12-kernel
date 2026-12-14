@@ -3225,12 +3225,7 @@ static int mml_probe(struct platform_device *pdev)
 
 	thread_cnt = of_count_phandle_with_args(
 		dev->of_node, "mboxes", "#mbox-cells");
-	if (thread_cnt <= 0) {
-		ret = dev_err_probe(dev, thread_cnt ?: -ENODEV,
-				    "MML requires a CMDQ mailbox\n");
-		goto err_mbox_create;
-	}
-	if (thread_cnt > MML_MAX_CMDQ_CLTS)
+	if (thread_cnt <= 0 || thread_cnt > MML_MAX_CMDQ_CLTS)
 		thread_cnt = MML_MAX_CMDQ_CLTS;
 	mml->gce_thread_cnt = thread_cnt;
 	mml->cmdq_base = cmdq_register_device(dev);

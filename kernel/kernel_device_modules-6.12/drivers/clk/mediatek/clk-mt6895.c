@@ -2920,76 +2920,6 @@ static int clk_mt6895_mfgsc_ao_probe(struct platform_device *pdev)
 			pdev, ARRAY_SIZE(mfgsc_ao_plls));
 }
 
-/* Display can already be scanning while early clients acquire and drop
- * shared parents. Keep only the running muxes until the MT6895 domains
- * have acquired their own CCF references. Do not change rate or parent.
- */
-static struct clk_onecell_data *xaga_top;
-static void __iomem *xaga_top_base;
-static struct clk_bulk_data xaga_scanout[5];
-static int xaga_scanout_nr;
-static bool xaga_notifier_registered;
-
-static void xaga_scanout_put(void)
-{
-	int n = xchg(&xaga_scanout_nr, 0);
-
-	if (n) {
-		clk_bulk_disable_unprepare(n, xaga_scanout);
-		pr_info("XAGA-CLK handed off %d scanout clocks cfg=%08x/%08x\n",
-			n, readl(xaga_top_base + CLK_CFG_1), readl(xaga_top_base + CLK_CFG_2));
-	}
-}
-
-static int xaga_scanout_notify(struct notifier_block *nb, unsigned long event, void *arg)
-{
-	struct device *dev = arg;
-
-	if (event == BUS_NOTIFY_BOUND_DRIVER && READ_ONCE(xaga_scanout_nr) &&
-	    of_device_is_compatible(dev->of_node, "mediatek,mt6895-scpsys"))
-		xaga_scanout_put();
-	return NOTIFY_DONE;
-}
-
-static struct notifier_block xaga_scanout_nb = {
-	.notifier_call = xaga_scanout_notify,
-};
-
-static void __init xaga_scanout_get(void)
-{
-	static const int ids[] = { CLK_TOP_DISP0_SEL, CLK_TOP_DISP1_SEL,
-		CLK_TOP_MDP0_SEL, CLK_TOP_MDP1_SEL, CLK_TOP_MMINFRA_SEL };
-	u32 cfg[2];
-	int i, n = 0, ret;
-
-	if (!xaga_top)
-		return;
-	cfg[0] = readl(xaga_top_base + CLK_CFG_1);
-	cfg[1] = readl(xaga_top_base + CLK_CFG_2);
-	for (i = 0; i < ARRAY_SIZE(ids); i++) {
-		struct clk *clk = xaga_top->clks[ids[i]];
-
-		if (IS_ERR_OR_NULL(clk) || (cfg[i / 4] & BIT(7 + (i % 4) * 8)))
-			continue;
-		xaga_scanout[n++].clk = clk;
-	}
-	if (!n)
-		return;
-	ret = clk_bulk_prepare_enable(n, xaga_scanout);
-	if (ret) {
-		pr_warn("XAGA-CLK scanout prepare failed %d\n", ret);
-		return;
-	}
-	xaga_scanout_nr = n;
-	ret = bus_register_notifier(&platform_bus_type, &xaga_scanout_nb);
-	if (ret) {
-		xaga_scanout_put();
-		return;
-	}
-	xaga_notifier_registered = true;
-	pr_info("XAGA-CLK holding %d active muxes cfg=%08x/%08x\n", n, cfg[0], cfg[1]);
-}
-
 static int clk_mt6895_top_probe(struct platform_device *pdev)
 {
 	struct clk_onecell_data *clk_data;
@@ -3025,11 +2955,6 @@ static int clk_mt6895_top_probe(struct platform_device *pdev)
 	if (r)
 		pr_err("%s(): could not register clock provider: %d\n",
 			__func__, r);
-
-	if (!r && of_property_present(of_root, "xaga,dt-ver")) {
-		xaga_top = clk_data;
-		xaga_top_base = base;
-	}
 
 #if MT_CCF_BRINGUP
 	pr_notice("%s init end\n", __func__);
@@ -3167,18 +3092,11 @@ static struct platform_driver clk_mt6895_drv = {
 
 static int __init clk_mt6895_init(void)
 {
-	int ret = platform_driver_register(&clk_mt6895_drv);
-
-	if (!ret)
-		xaga_scanout_get();
-	return ret;
+	return platform_driver_register(&clk_mt6895_drv);
 }
 
 static void __exit clk_mt6895_exit(void)
 {
-	if (xaga_notifier_registered)
-		bus_unregister_notifier(&platform_bus_type, &xaga_scanout_nb);
-	xaga_scanout_put();
 	platform_driver_unregister(&clk_mt6895_drv);
 }
 

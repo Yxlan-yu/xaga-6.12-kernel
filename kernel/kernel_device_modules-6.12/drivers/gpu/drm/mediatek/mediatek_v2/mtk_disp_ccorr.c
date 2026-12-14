@@ -740,9 +740,7 @@ int disp_ccorr_act_get_irq(struct mtk_ddp_comp *comp, void *data)
 
 	atomic_set(&primary_data->ccorr_is_init_valid, 1);
 
-	ret = disp_ccorr_wait_irq(comp);
-	if (ret)
-		return ret;
+	disp_ccorr_wait_irq(comp);
 
 #ifdef CONFIG_LEDS_BRIGHTNESS_CHANGED
 	if (disp_ccorr_copy_backlight_to_user(comp, (struct mtk_pq_disp_info *) data) < 0) {
@@ -958,11 +956,6 @@ static void disp_ccorr_get_property_value(struct mtk_ddp_comp *comp, struct devi
 			&primary_data->disp_ccorr_caps.ccorr_number);
 	if (ret)
 		PQ_ERR("read ccorr_number failed\n");
-
-	if (of_machine_is_compatible("mediatek,MT6895") &&
-	    of_property_present(of_root, "xaga,dt-ver"))
-		of_property_read_u32(node, "ccorr-linear-per-pipe",
-				     &primary_data->disp_ccorr_caps.ccorr_linear);
 
 	ret = of_property_read_u32(node, "ccorr-linear", &(ccorr_data->is_linear));
 	if (ret)

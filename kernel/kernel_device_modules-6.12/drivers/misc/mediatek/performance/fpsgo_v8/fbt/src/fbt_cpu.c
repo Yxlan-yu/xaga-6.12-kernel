@@ -3609,7 +3609,8 @@ static inline void fbt_init_jerk(struct fbt_jerk *jerk, int id)
 {
 	jerk->id = id;
 
-	hrtimer_setup(&jerk->timer, &fbt_jerk_tfn, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+	hrtimer_init(&jerk->timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+	jerk->timer.function = &fbt_jerk_tfn;
 	INIT_WORK(&jerk->work, fbt_do_jerk);
 }
 
@@ -3627,7 +3628,8 @@ static enum hrtimer_restart fbt_sjerk_tfn(struct hrtimer *timer)
 
 static void fbt_init_sjerk(void)
 {
-	hrtimer_setup(&sjerk.timer, &fbt_sjerk_tfn, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+	hrtimer_init(&sjerk.timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+	sjerk.timer.function = &fbt_sjerk_tfn;
 	INIT_WORK(&sjerk.work, fbt_do_sjerk);
 }
 

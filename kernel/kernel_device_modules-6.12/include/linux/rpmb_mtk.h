@@ -201,7 +201,6 @@ struct rpmb_dev {
 #define to_rpmb_dev(x) container_of((x), struct rpmb_dev, dev)
 
 #if IS_ENABLED(CONFIG_MTK_RPMB)
-u16 rpmb_mtk_get_rw_size(struct rpmb_dev *rdev);
 struct rpmb_dev *rpmb_mtk_dev_get(struct rpmb_dev *rdev);
 void rpmb_mtk_dev_put(struct rpmb_dev *rdev);
 struct rpmb_dev *rpmb_mtk_dev_find_by_device(struct device *parent);

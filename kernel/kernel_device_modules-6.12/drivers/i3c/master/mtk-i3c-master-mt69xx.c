@@ -1555,7 +1555,7 @@ static int mtk_i3c_set_speed(struct mtk_i3c_master *i3c,
 				continue;
 			h_cal_para.best_mul = (parent_clk + clk_div * target_speed - 1) /
 				(clk_div * target_speed);
-			if (target_speed > I2C_MAX_FAST_MODE_PLUS_FREQ) {
+			if (target_speed > I3C_BUS_I2C_FM_PLUS_SCL_RATE) {
 				h_cal_para.exp_duty = I3C_HS_DUTY;
 			} else {
 				h_cal_para.exp_duty = I3C_LS_DUTY;
@@ -1602,7 +1602,7 @@ static int mtk_i3c_set_speed(struct mtk_i3c_master *i3c,
 
 			l_cal_para.best_mul = (parent_clk + clk_div * target_speed - 1) /
 				(clk_div * target_speed);
-			if (target_speed > I2C_MAX_FAST_MODE_PLUS_FREQ) {
+			if (target_speed > I3C_BUS_I2C_FM_PLUS_SCL_RATE) {
 				l_cal_para.exp_duty = I3C_HS_DUTY;
 				l_cal_para.force_h_time = i3c->hs_force_h_time_ns;
 			} else {
@@ -1624,7 +1624,7 @@ static int mtk_i3c_set_speed(struct mtk_i3c_master *i3c,
 			cal_reg->ltiming_reg = ((l_cal_para.l_sample_cnt - 1) << 6) |
 				(l_cal_para.l_step_cnt - 1);
 			cal_reg->ext_conf_reg = (l_ext_time << 8) | (1 << 0);
-			if (target_speed > I2C_MAX_FAST_MODE_PLUS_FREQ) {
+			if (target_speed > I3C_BUS_I2C_FM_PLUS_SCL_RATE) {
 				h_cal_para.max_step = I3C_MAX_HS_STEP_CNT_DIV;
 				h_cal_para.force_h_time = i3c->hs_force_h_time_ns;
 				h_cal_para.src_clk = parent_clk / clk_div;
@@ -1669,9 +1669,9 @@ static int mtk_i3c_init_speed(struct mtk_i3c_master *i3c, unsigned long parent_c
 	unsigned int parent_clk = (unsigned int)parent_clk_lu;
 
 	if (i3c->base.bus.scl_rate.i2c == 0)
-		i3c->base.bus.scl_rate.i2c = I2C_MAX_FAST_MODE_FREQ;
+		i3c->base.bus.scl_rate.i2c = I3C_BUS_I2C_FM_SCL_RATE;
 	if (i3c->base.bus.scl_rate.i3c == 0)
-		i3c->base.bus.scl_rate.i3c = I2C_MAX_FAST_MODE_PLUS_FREQ;
+		i3c->base.bus.scl_rate.i3c = I3C_BUS_I2C_FM_PLUS_SCL_RATE;
 
 	i3c->i2c_speed.speed_hz = i3c->base.bus.scl_rate.i2c;
 	i3c->i2c_speed.io_config_reg = I3C_IOCFG_OPEN_DRAIN;
@@ -2127,7 +2127,7 @@ static int mtk_i3c_do_transfer(struct mtk_i3c_master *i3c, struct mtk_i3c_xfer *
 	/* make sure dbgsta_reg check done */
 	mb();
 	if (i3c->fifo_use_pulling && !xfer->dma_en && (xfer->mode == MTK_I3C_SDR_MODE) &&
-		(i3c->base.bus.scl_rate.i3c > I2C_MAX_FAST_MODE_PLUS_FREQ))
+		(i3c->base.bus.scl_rate.i3c > I3C_BUS_I2C_FM_PLUS_SCL_RATE))
 		intr_mask_reg = 0;
 	else
 		intr_mask_reg = I3C_INTR_IBI | I3C_INTR_HS_ACKERR | I3C_INTR_ACKERR | I3C_INTR_COMP;
@@ -2833,7 +2833,7 @@ static void mtk_i3c_master_detach_i2c_dev(struct i2c_dev_desc *dev)
 }
 
 static int mtk_i3c_master_i2c_xfers(struct i2c_dev_desc *dev,
-				   struct i2c_msg *i2c_xfers,
+				   const struct i2c_msg *i2c_xfers,
 				   int i2c_nxfers)
 {
 	struct i3c_master_controller *m = i2c_dev_get_master(dev);
@@ -3043,7 +3043,7 @@ static int mtk_i3c_parse_dt(struct device_node *np, struct mtk_i3c_master *i3c)
 
 	ret = of_property_read_u32(np, "broadcast-ccc-speed", &i3c->b_ccc_speed_hz);
 	if (ret < 0)
-		i3c->b_ccc_speed_hz = I2C_MAX_FAST_MODE_PLUS_FREQ;
+		i3c->b_ccc_speed_hz = I3C_BUS_I2C_FM_PLUS_SCL_RATE;
 
 	ret = of_property_read_u32(np, "ch_offset_i3c", &i3c->ch_offset_i3c);
 	if (ret < 0)

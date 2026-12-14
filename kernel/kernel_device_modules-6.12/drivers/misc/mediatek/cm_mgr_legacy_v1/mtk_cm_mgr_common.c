@@ -37,10 +37,10 @@
 #include <linux/interconnect.h>
 #include "mtk_cm_mgr_common.h"
 
-#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DVFSRC)
+#if IS_ENABLED(CONFIG_MTK_DVFSRC)
 #include <linux/soc/mediatek/mtk_dvfsrc.h>
 #include <dvfsrc-exp.h>
-#endif /* CONFIG_DEVICE_MODULES_MTK_DVFSRC */
+#endif /* CONFIG_MTK_DVFSRC */
 
 #include <trace/events/power.h>
 #include <linux/tracepoint.h>
@@ -1152,7 +1152,7 @@ static void cm_mgr_cpu_frequency_tracer(void *ignore, unsigned int frequency,
 	}
 
 	if (policy) {
-		idx = cpufreq_frequency_table_target(policy, frequency, policy->min, policy->max,
+		idx = cpufreq_frequency_table_target(policy, frequency,
 				CPUFREQ_RELATION_L);
 		if (hk.check_cm_mgr_status)
 			hk.check_cm_mgr_status(cluster, frequency, idx);

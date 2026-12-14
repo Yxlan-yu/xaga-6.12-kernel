@@ -2233,8 +2233,7 @@ static int gf_probe(struct spi_device *spi)
 		goto err_freqbuff;
 	}
 #if defined(CONFIG_PRODUCT_XAGA_FP)
-	/* Xaga Goodix uses VFP. VIBR supplies the FPC variant. */
-	buck = regulator_get(&spi->dev, "vfp");
+	buck = regulator_get(&spi->dev, "vibr");
 #elif defined(CONFIG_PRODUCT_RUBENS_FP)
 	buck = regulator_get(NULL, "mt6368_vfp");
 	gf_debug(ERR_LOG, "%s, get rubens vfp!!\n", __func__);
@@ -2248,7 +2247,11 @@ static int gf_probe(struct spi_device *spi)
 		status = PTR_ERR(buck);
 		goto err_freqbuff;
 	}
+#if defined(CONFIG_PRODUCT_XAGA_FP)
+	status = regulator_set_voltage(buck, 1800000, 1800000);
+#else
 	status = regulator_set_voltage(buck, 3300000, 3300000);
+#endif
 	if (status < 0) {
 		gf_debug(INFO_LOG, "regulator_set fail");
 		goto err_freqbuff;

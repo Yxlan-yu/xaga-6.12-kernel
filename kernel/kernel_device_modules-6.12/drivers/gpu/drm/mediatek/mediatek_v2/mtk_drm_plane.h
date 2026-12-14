@@ -135,8 +135,6 @@ struct mtk_drm_plane {
 	struct drm_property *plane_property[PLANE_PROP_MAX];
 	int csc_bc_en;
 	struct mtk_crtc_ovl_csc_config occ;
-	struct drm_property *legacy_alpha_prop;
-	struct drm_property *legacy_alpha_con_prop;
 };
 
 #define to_mtk_plane(x) container_of(x, struct mtk_drm_plane, base)
@@ -234,8 +232,6 @@ struct mtk_plane_state {
 	bool layer_off_done;
 	bool mtk_prop_change;
 	bool drm_prop_change;
-	bool legacy_alpha;
-	u8 legacy_alpha_con;
 };
 
 #define to_mtk_plane_state(x) container_of(x, struct mtk_plane_state, base)

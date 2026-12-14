@@ -93,11 +93,7 @@ struct audio_ipi_dma_t {
 	uint32_t size;
 	uint8_t  resv_128[108];
 
-	struct audio_region_t region[][NUM_AUDIO_IPI_DMA_PATH];
-};
-
-/* The firmware locates these fields immediately after its task table. */
-struct audio_dma_tail {
+	struct audio_region_t region[TASK_SCENE_SIZE][NUM_AUDIO_IPI_DMA_PATH];
 	uint32_t checksum;
 
 	/* the beginning of pool data: regions allocated from pool_offset */
@@ -245,7 +241,7 @@ void audio_ipi_dma_dump_worker(struct work_struct *work)
 
 	if (__ratelimit(&dump_limit)) {
 		pr_notice("dump dsp_id %d gen_pool_alloc status", dsp_id);
-		for (i = 0; i < audio_ipi_hal_count(); i++) {
+		for (i = 0; i < TASK_SCENE_SIZE; i++) {
 			if (g_dma[dsp_id]->region[i][0].size == 0 &&
 				g_dma[dsp_id]->region[i][1].size == 0)
 				continue;
@@ -276,9 +272,6 @@ int init_audio_ipi_dma_by_dsp(const uint32_t dsp_id)
 	int ret = 0;
 	uint32_t size = 0;
 	uint32_t mem_id = 0;
-	struct audio_dma_tail *tail;
-	const size_t table_size = offsetof(struct audio_ipi_dma_t, region) +
-		audio_ipi_hal_count() * sizeof_field(struct audio_ipi_dma_t, region[0]);
 	struct audio_ipi_dma_t *dma = NULL;
 
 	if (dsp_id >= NUM_OPENDSP_TYPE ||
@@ -327,12 +320,7 @@ int init_audio_ipi_dma_by_dsp(const uint32_t dsp_id)
 		goto IPI_DMA_INIT_EXIT;
 	}
 
-	if (size < table_size + sizeof(*tail)) {
-		ret = -ENOMEM;
-		goto IPI_DMA_INIT_EXIT;
-	}
-	tail = (struct audio_dma_tail *)((u8 *)dma + table_size);
-	tail->checksum = table_size;
+	dma->checksum = (uint8_t *)(&dma->checksum) - (uint8_t *)dma;
 
 	/* byte align: audio dsp(128), cm4 scp(32) */
 	g_cache_alilgn_order[dsp_id] = get_cache_aligned_order(dsp_id);
@@ -342,13 +330,13 @@ int init_audio_ipi_dma_by_dsp(const uint32_t dsp_id)
 		goto IPI_DMA_INIT_EXIT;
 	}
 
-	tail->pool_offset = (uint8_t *)&tail->pool_offset - (uint8_t *)dma;
-	tail->pool_offset = DO_BYTE_ALIGN(tail->pool_offset,
+	dma->pool_offset = (uint8_t *)&dma->pool_offset - (uint8_t *)dma;
+	dma->pool_offset = DO_BYTE_ALIGN(dma->pool_offset,
 					 g_cache_alilgn_mask[dsp_id]);
 
-	if (dma->size < tail->pool_offset) {
+	if (dma->size < dma->pool_offset) {
 		pr_notice("size %u < pool_offset %u",
-			  dma->size, tail->pool_offset);
+			  dma->size, dma->pool_offset);
 		ret = -ENOMEM;
 		dma = NULL;
 		goto IPI_DMA_INIT_EXIT;
@@ -357,8 +345,8 @@ int init_audio_ipi_dma_by_dsp(const uint32_t dsp_id)
 		"dsp_id %u, sz 0x%x, checksum %u, offset %u, cache align mask %u"
 		, dsp_id,
 		dma->size,
-		tail->checksum,
-		tail->pool_offset,
+		dma->checksum,
+		dma->pool_offset,
 		g_cache_alilgn_mask[dsp_id]);
 
 	/* pool */
@@ -377,9 +365,9 @@ int init_audio_ipi_dma_by_dsp(const uint32_t dsp_id)
 	/* add DRAM to pool */
 	if (gen_pool_add_virt(
 		    g_dma_pool[dsp_id],
-		    dma->base_vir.addr_val + tail->pool_offset,
-		    dma->base_phy.addr_val + tail->pool_offset,
-		    (size_t)(dma->size - tail->pool_offset),
+		    dma->base_vir.addr_val + dma->pool_offset,
+		    dma->base_phy.addr_val + dma->pool_offset,
+		    (size_t)(dma->size - dma->pool_offset),
 		    -1) != 0) {
 		pr_notice("dsp_id(%u) gen_pool_add fail", dsp_id);
 		ret = -ENOMEM;
@@ -431,7 +419,7 @@ int deinit_audio_ipi_dma_by_dsp(const uint32_t dsp_id)
 	if (g_dma[dsp_id] == NULL)
 		return 0;
 
-	for (i = 0 ; i < audio_ipi_hal_count(); i++)
+	for (i = 0 ; i < TASK_SCENE_SIZE; i++)
 		audio_ipi_dma_free_region(i);
 
 	if (g_dma_pool[dsp_id] != NULL) {
@@ -573,7 +561,7 @@ int audio_ipi_dma_alloc(
 	void **virt_addr,
 	const uint32_t size)
 {
-	uint32_t dsp_id = audio_get_dsp_id(audio_ipi_hal_task(task));
+	uint32_t dsp_id = audio_get_dsp_id(task);
 	unsigned long flags, new_addr = 0;
 
 	if (dsp_id >= NUM_OPENDSP_TYPE) {
@@ -641,7 +629,7 @@ int audio_ipi_dma_alloc(
 int audio_ipi_dma_free(const uint8_t task,
 		       phys_addr_t phy_addr, const uint32_t size)
 {
-	uint32_t dsp_id = audio_get_dsp_id(audio_ipi_hal_task(task));
+	uint32_t dsp_id = audio_get_dsp_id(task);
 
 	if (dsp_id >= NUM_OPENDSP_TYPE) {
 		pr_info("dsp_id(%u) invalid!!!", dsp_id);
@@ -699,7 +687,7 @@ int audio_ipi_dma_alloc_region(const uint8_t task,
 	int i = 0;
 
 	uint8_t task_ctrl = TASK_SCENE_INVALID;
-	uint32_t dsp_id = audio_get_dsp_id(audio_ipi_hal_task(task));
+	uint32_t dsp_id = audio_get_dsp_id(task);
 
 	if (dsp_id >= NUM_OPENDSP_TYPE) {
 		pr_info("dsp_id(%u) invalid. return", dsp_id);
@@ -719,7 +707,7 @@ int audio_ipi_dma_alloc_region(const uint8_t task,
 		pr_info("dma_pool[%u] is NULL!!!task = %d", dsp_id, task);
 		return -ENOMEM;
 	}
-	if (task >= audio_ipi_hal_count()) {
+	if (task >= TASK_SCENE_SIZE) {
 		pr_info("task: %d", task);
 		return -EOVERFLOW;
 	}
@@ -836,7 +824,7 @@ int audio_ipi_dma_free_region(const uint8_t task)
 	int i = 0;
 
 	uint8_t task_ctrl = TASK_SCENE_INVALID;
-	uint32_t dsp_id = audio_get_dsp_id(audio_ipi_hal_task(task));
+	uint32_t dsp_id = audio_get_dsp_id(task);
 
 	if (dsp_id >= NUM_OPENDSP_TYPE) {
 		pr_info("dsp_id(%u) invalid!!!", dsp_id);
@@ -850,7 +838,7 @@ int audio_ipi_dma_free_region(const uint8_t task)
 		pr_info("dma_pool[%u] is NULL!!!", dsp_id);
 		return -ENOMEM;
 	}
-	if (task >= audio_ipi_hal_count()) {
+	if (task >= TASK_SCENE_SIZE) {
 		pr_info("task: %d", task);
 		return -EOVERFLOW;
 	}
@@ -936,8 +924,8 @@ int audio_ipi_dma_free_region_all_task(uint32_t dsp_id)
 	int ret_itor = 0;
 	int ret = 0;
 
-	for (task = 0 ; task < audio_ipi_hal_count(); task++) {
-		if (audio_get_dsp_id(audio_ipi_hal_task(task)) == dsp_id) {
+	for (task = 0 ; task < TASK_SCENE_SIZE; task++) {
+		if (audio_get_dsp_id(task) == dsp_id) {
 			if (g_region_reg_flag[task]) {
 				ret_itor = audio_ipi_dma_free_region(task);
 				if (ret_itor != 0)
@@ -1238,9 +1226,9 @@ int audio_ipi_dma_write_region(const uint8_t task,
 	struct audio_region_t *region = NULL;
 
 	int ret = 0;
-	uint32_t dsp_id = audio_get_dsp_id(audio_ipi_hal_task(task));
+	uint32_t dsp_id = audio_get_dsp_id(task);
 
-	if (task >= audio_ipi_hal_count()) {
+	if (task >= TASK_SCENE_SIZE) {
 		pr_info("task: %d", task);
 		return -EOVERFLOW;
 	}
@@ -1288,9 +1276,9 @@ int audio_ipi_dma_read_region(const uint8_t task,
 	struct audio_region_t *region = NULL;
 
 	int ret = 0;
-	uint32_t dsp_id = audio_get_dsp_id(audio_ipi_hal_task(task));
+	uint32_t dsp_id = audio_get_dsp_id(task);
 
-	if (task >= audio_ipi_hal_count()) {
+	if (task >= TASK_SCENE_SIZE) {
 		pr_info("task: %d", task);
 		return -EOVERFLOW;
 	}
@@ -1337,9 +1325,9 @@ int audio_ipi_dma_drop_region(const uint8_t task,
 	struct audio_region_t *region = NULL;
 
 	int ret = 0;
-	uint32_t dsp_id = audio_get_dsp_id(audio_ipi_hal_task(task));
+	uint32_t dsp_id = audio_get_dsp_id(task);
 
-	if (task >= audio_ipi_hal_count())
+	if (task >= TASK_SCENE_SIZE)
 		return -EOVERFLOW;
 	if (dsp_id >= NUM_OPENDSP_TYPE)
 		return -ENODEV;

@@ -13,7 +13,7 @@
 #include <linux/soc/mediatek/mtk_dvfsrc.h>
 #include <dt-bindings/interconnect/mtk,emibus.h>
 
-#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DVFSRC)
+#if IS_ENABLED(CONFIG_MTK_DVFSRC)
 #include "internal.h"
 #include <trace/events/mtk_qos_trace.h>
 #endif
@@ -211,7 +211,7 @@ static int emibus_icc_set(struct icc_node *src, struct icc_node *dst)
 		mtk_dvfsrc_send_request(emibus_icc_p->dev->parent,
 			MTK_DVFSRC_CMD_EMICLK_REQUEST, level);
 
-#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DVFSRC)
+#if IS_ENABLED(CONFIG_MTK_DVFSRC)
 		trace_mtk_pm_qos_update_request(0x60, src->peak_bw / 1000, src->name);
 #endif
 	}

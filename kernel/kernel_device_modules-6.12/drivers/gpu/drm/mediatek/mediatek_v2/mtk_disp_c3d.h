@@ -91,9 +91,6 @@ struct mtk_disp_c3d_primary {
 };
 
 struct mtk_disp_c3d {
-	wait_queue_head_t legacy_frame_wq;
-	atomic_t legacy_events;
-	atomic_t legacy_frame;
 	struct mtk_ddp_comp ddp_comp;
 	struct drm_crtc *crtc;
 	const struct mtk_disp_c3d_data *data;

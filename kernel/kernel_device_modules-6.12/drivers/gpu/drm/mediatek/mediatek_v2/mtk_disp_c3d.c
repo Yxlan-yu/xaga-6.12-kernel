@@ -321,10 +321,6 @@ static void disp_c3d_write_3dlut_sram(struct mtk_ddp_comp *comp,
 	struct cmdq_pkt *handle = NULL;
 	unsigned int *cfg, *cfg_r_g, *cfg_b;
 	struct cmdq_reuse *reuse;
-	bool indexed = c3d_data->lut_bit == 10 &&
-		of_device_is_compatible(comp->dev->of_node, "mediatek,mt6895-disp-c3d") &&
-		of_property_present(of_root, "xaga,dt-ver");
-	unsigned int stride = indexed ? 2 : 1;
 	unsigned int sram_offset = 0;
 	unsigned int write_value = 0, write_value_r_g = 0, write_value_b = 0;
 
@@ -347,28 +343,19 @@ static void disp_c3d_write_3dlut_sram(struct mtk_ddp_comp *comp,
 
 	// Write 3D LUT to SRAM
 	if (!c3d_data->pkt_reused[cmd_type]) {
-		if (!indexed) {
-			cmdq_pkt_write_value_addr_reuse(handle, comp->regs_pa + C3D_SRAM_RW_IF_0,
-				c3d_data->sram_start_addr, ~0, &reuse[0]);
-			reuse[0].val = c3d_data->sram_start_addr;
-		}
+		cmdq_pkt_write_value_addr_reuse(handle, comp->regs_pa + C3D_SRAM_RW_IF_0,
+			c3d_data->sram_start_addr, ~0, &reuse[0]);
+		reuse[0].val = c3d_data->sram_start_addr;
 		for (sram_offset = c3d_data->sram_start_addr;
 			sram_offset <= c3d_data->sram_end_addr;
 				sram_offset += 4) {
 			if (c3d_data->lut_bit == 10) {
-				/* MT6895 programs an explicit byte address for each LUT word.
-				 * Address commands stay constant when the packet is reused.
-				 */
-				if (indexed)
-					cmdq_pkt_write_value_addr_reuse(handle,
-						comp->regs_pa + C3D_SRAM_RW_IF_0,
-						sram_offset, ~0, &reuse[sram_offset / 4 * 2]);
 				write_value = cfg[sram_offset/4];
 
 				// use cmdq reuse to save time
 				cmdq_pkt_write_value_addr_reuse(handle, comp->regs_pa + C3D_SRAM_RW_IF_1,
-					write_value, ~0, &reuse[sram_offset / 4 * stride + 1]);
-				//reuse[sram_offset / 4 * stride + 1].val = write_value;
+					write_value, ~0, &reuse[sram_offset/4 + 1]);
+				//reuse[sram_offset/4 + 1].val = write_value;
 			}
 
 			if (c3d_data->lut_bit == 12) {
@@ -388,8 +375,8 @@ static void disp_c3d_write_3dlut_sram(struct mtk_ddp_comp *comp,
 			sram_offset <= c3d_data->sram_end_addr;
 				sram_offset += 4) {
 			if (c3d_data->lut_bit == 10) {
-				reuse[sram_offset / 4 * stride + 1].val = cfg[sram_offset/4];
-				cmdq_pkt_reuse_value(handle, &reuse[sram_offset / 4 * stride + 1]);
+				reuse[sram_offset/4 + 1].val = cfg[sram_offset/4];
+				cmdq_pkt_reuse_value(handle, &reuse[sram_offset/4 + 1]);
 			}
 
 			if (c3d_data->lut_bit == 12) {
@@ -964,20 +951,9 @@ static int disp_c3d_set_1dlut(struct mtk_ddp_comp *comp, struct cmdq_pkt *handle
 			c3d_lut1d[2], c3d_lut1d[3], c3d_lut1d[5], c3d_lut1d[6]);
 
 	mutex_lock(&primary_data->data_lock);
-	if (of_device_is_compatible(comp->dev->of_node, "mediatek,mt6895-disp-c3d") &&
-	    of_property_present(of_root, "xaga,dt-ver")) {
-		/* Both pipes share the curve. Update only when it changes, as on 7.3. */
-		if (c3d->has_set_1dlut &&
-		    (!comp->mtk_crtc->is_dual_pipe || (comp_c3d1 &&
-		     comp_to_c3d(comp_c3d1)->has_set_1dlut)) &&
-		    !memcmp(primary_data->c3d_lut1d, c3d_lut1d, sizeof(primary_data->c3d_lut1d))) {
-			mutex_unlock(&primary_data->data_lock);
-			return 0;
-		}
-		memcpy(primary_data->c3d_lut1d, c3d_lut1d, sizeof(primary_data->c3d_lut1d));
-	} else if (!c3d->has_set_1dlut) {
-		memcpy(primary_data->c3d_lut1d, c3d_lut1d, sizeof(primary_data->c3d_lut1d));
-	}
+	if (!c3d->has_set_1dlut )
+		memcpy(&primary_data->c3d_lut1d[0], c3d_lut1d,
+				sizeof(primary_data->c3d_lut1d));
 
 	cmdq_pkt_write(handle, comp->cmdq_base,
 		comp->regs_pa + C3D_CFG, 0x1 << 1, 0x1 << 1);
@@ -1407,24 +1383,6 @@ static int disp_c3d_io_cmd(struct mtk_ddp_comp *comp, struct cmdq_pkt *handle,
 	return 0;
 }
 
-static void xaga_c3d_sof(struct mtk_ddp_comp *comp)
-{
-	struct mtk_disp_c3d *c = comp_to_c3d(comp);
-
-	if (atomic_read(&c->legacy_events)) {
-		atomic_set(&c->legacy_frame, 1);
-		wake_up_interruptible(&c->legacy_frame_wq);
-	}
-}
-
-static void xaga_c3d_eof(struct mtk_ddp_comp *comp)
-{
-	struct mtk_disp_c3d *c = comp_to_c3d(comp);
-
-	if (atomic_read(&c->legacy_events))
-		atomic_set(&c->legacy_frame, 0);
-}
-
 static int disp_c3d_frame_config(struct mtk_ddp_comp *comp,
 	struct cmdq_pkt *handle, unsigned int cmd, void *data, unsigned int data_size)
 {
@@ -1503,8 +1461,6 @@ static const struct mtk_ddp_comp_funcs mtk_disp_c3d_funcs = {
 	.config_overhead = disp_c3d_config_overhead,
 	.config_overhead_v = disp_c3d_config_overhead_v,
 	.io_cmd = disp_c3d_io_cmd,
-	.mutex_sof_irq = xaga_c3d_sof,
-	.mutex_eof_irq = xaga_c3d_eof,
 	.pq_frame_config = disp_c3d_frame_config,
 	.pq_ioctl_transact = disp_c3d_ioctl_transact,
 	.partial_update = disp_c3d_set_partial_update,
@@ -1619,7 +1575,6 @@ static int disp_c3d_probe(struct platform_device *pdev)
 	if (priv == NULL)
 		goto error_dev_init;
 
-	init_waitqueue_head(&priv->legacy_frame_wq);
 	priv->primary_data = kzalloc(sizeof(*priv->primary_data), GFP_KERNEL);
 	if (priv->primary_data == NULL) {
 		ret = -ENOMEM;

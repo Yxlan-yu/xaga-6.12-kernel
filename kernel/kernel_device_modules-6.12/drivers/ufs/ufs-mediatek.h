@@ -278,7 +278,6 @@ struct ufs_mtk_mcq_intr_info {
 };
 
 struct ufs_mtk_host {
-	atomic_t scsi_block_reqs_cnt;
 	struct phy *mphy;
 	void __iomem *mphy_base;
 	struct regulator *reg_va09;

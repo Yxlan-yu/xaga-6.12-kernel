@@ -34,9 +34,9 @@
 #include <linux/pm_domain.h>
 #include <linux/pm_opp.h>
 #include <linux/interconnect.h>
-#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DVFSRC)
+#if IS_ENABLED(CONFIG_MTK_DVFSRC)
 #include "dvfsrc-exp.h"
-#endif /* CONFIG_DEVICE_MODULES_MTK_DVFSRC */
+#endif /* CONFIG_MTK_DVFSRC */
 #include "mtk_cm_mgr_mt6877.h"
 #include "mtk_cm_mgr_common.h"
 #include <mtk_cpufreq_api.h>
@@ -165,11 +165,11 @@ void cm_mgr_perf_platform_set_status_mt6877(int enable)
 		perf_now = ktime_get();
 
 		if (cm_mgr_get_dram_opp_base() == -1) {
-		#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DVFSRC)
+		#if IS_ENABLED(CONFIG_MTK_DVFSRC)
 			cm_mgr_dram_opp_base = mtk_dvfsrc_query_opp_info(MTK_DVFSRC_CURR_DRAM_OPP);
 		#else
 			cm_mgr_dram_opp_base = 0;
-		#endif /* CONFIG_DEVICE_MODULES_MTK_DVFSRC */
+		#endif /* CONFIG_MTK_DVFSRC */
 
 			if (cm_mgr_dram_perf_opp < 0)
 				cm_mgr_dram_opp = 0;
@@ -502,9 +502,9 @@ static int platform_cm_mgr_probe(struct platform_device *pdev)
 {
 	int ret;
 	struct device_node *node = pdev->dev.of_node;
-#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DVFSRC)
+#if IS_ENABLED(CONFIG_MTK_DVFSRC)
 	int i;
-#endif /* CONFIG_DEVICE_MODULES_MTK_DVFSRC */
+#endif /* CONFIG_MTK_DVFSRC */
 	struct icc_path *bw_path;
 
 	spin_lock_init(&cm_mgr_lock);
@@ -536,12 +536,12 @@ static int platform_cm_mgr_probe(struct platform_device *pdev)
 				ret * sizeof(u32),
 				GFP_KERNEL);
 
-#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DVFSRC)
+#if IS_ENABLED(CONFIG_MTK_DVFSRC)
 		for (i = 0; i < ret; i++) {
 			cm_mgr_perfs[i] =
 				dvfsrc_get_required_opp_peak_bw(node, i);
 		}
-#endif /* CONFIG_DEVICE_MODULES_MTK_DVFSRC */
+#endif /* CONFIG_MTK_DVFSRC */
 		cm_mgr_set_num_array(ret - 2);
 	} else
 		cm_mgr_set_num_array(0);

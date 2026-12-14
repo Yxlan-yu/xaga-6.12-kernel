@@ -3532,7 +3532,9 @@ static void atm_hrtimer_init(void)
 
 	ktime = ktime_set(0, atm_hrtimer_polling_delay_jiffies);
 
-	hrtimer_setup(&atm_hrtimer, atm_loop, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+	hrtimer_init(&atm_hrtimer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+
+	atm_hrtimer.function = atm_loop;
 	hrtimer_start(&atm_hrtimer, ktime, HRTIMER_MODE_REL);
 }
 #elif KRTATM_TIMER == KRTATM_NORMAL
@@ -3782,7 +3784,7 @@ void  mtk_cooler_atm_exit(void)
 #if KRTATM_TIMER == KRTATM_HR
 	hrtimer_cancel(&atm_hrtimer);
 #elif KRTATM_SCH == KRTATM_NORMAL
-	timer_delete(&atm_timer);
+	del_timer(&atm_timer);
 #endif
 
 	if (krtatm_thread_handle)

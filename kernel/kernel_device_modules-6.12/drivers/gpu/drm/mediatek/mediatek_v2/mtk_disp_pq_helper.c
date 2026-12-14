@@ -993,8 +993,8 @@ int mtk_drm_ioctl_pq_frame_config(struct drm_device *dev, void *data,
 	return ret;
 }
 
-static int pq_frame_config_internal(struct drm_crtc *crtc, struct cmdq_pkt *cmdq_handle,
-	void *data, bool user_lock, const struct mtk_drm_pq_param *single)
+int disp_pq_helper_frame_config(struct drm_crtc *crtc, struct cmdq_pkt *cmdq_handle,
+	void *data, bool user_lock)
 {
 	struct mtk_drm_pq_config_ctl *params = data;
 	unsigned int cmds_len = params->len;
@@ -1009,7 +1009,6 @@ static int pq_frame_config_internal(struct drm_crtc *crtc, struct cmdq_pkt *cmdq
 	bool is_atomic_commit = cmdq_handle;
 	struct pq_common_data *pq_data = mtk_crtc->pq_data;
 	bool need_wait_done = false;
-	int result = single ? -ENODEV : 0;
 	struct mtk_drm_private *priv = crtc->dev->dev_private;
 
 	DDPDBG("%s:%d ++, crtc index:%d\n", __func__, __LINE__, index);
@@ -1023,9 +1022,7 @@ static int pq_frame_config_internal(struct drm_crtc *crtc, struct cmdq_pkt *cmdq
 		return -1;
 	}
 
-	if (single)
-		requests[0] = *single;
-	else if (copy_from_user(&requests, params->data, sizeof(struct mtk_drm_pq_param) * cmds_len)) {
+	if (copy_from_user(&requests, params->data, sizeof(struct mtk_drm_pq_param) * cmds_len)) {
 		mtk_drm_trace_end();
 
 		return -1;
@@ -1052,7 +1049,7 @@ static int pq_frame_config_internal(struct drm_crtc *crtc, struct cmdq_pkt *cmdq
 	/* Record Vblank start timestamp */
 	mtk_vblank_config_rec_start(mtk_crtc, pq_cmdq_handle, PQ_HELPER_CONFIG);
 
-	if (pq_data && (single || is_pq_frame_cfg_need_wait_done(mtk_crtc, requests, cmds_len))) {
+	if (is_pq_frame_cfg_need_wait_done(mtk_crtc, requests, cmds_len) && pq_data) {
 		int ret;
 
 		need_wait_done = true;
@@ -1060,12 +1057,6 @@ static int pq_frame_config_internal(struct drm_crtc *crtc, struct cmdq_pkt *cmdq
 		DDPINFO("%s wait cfg_done %d!\n", __func__, atomic_read(&pq_data->cfg_done));
 		ret = wait_event_interruptible_timeout(pq_data->cfg_done_wq,
 				atomic_cmpxchg(&pq_data->cfg_done, 1, 0) == 1, msecs_to_jiffies(1000));
-		/* Do not overwrite the pending bank when the previous flip is still queued. */
-		if (single && ret <= 0) {
-			cmdq_pkt_destroy(pq_cmdq_handle);
-			mtk_drm_trace_end();
-			return ret ? ret : -ETIMEDOUT;
-		}
 		if (ret == -ERESTARTSYS)
 			DDPMSG("%s cfg_done wakeup by signal\n", __func__);
 		else
@@ -1079,7 +1070,7 @@ static int pq_frame_config_internal(struct drm_crtc *crtc, struct cmdq_pkt *cmdq
 	for (k = 0; k < cmds_len; k++) {
 		unsigned int pq_type = requests[k].cmd >> 16;
 		unsigned int cmd = requests[k].cmd & 0xffff;
-		uint32_t ksize = 0, usize, in_size, out_size, copy_size;
+		uint32_t ksize = 0, usize, in_size, out_size;
 		const struct pq_cmd_prop *cmd_prop;
 
 		if (pq_type >= MTK_DISP_PQ_TYPE_MAX || !requests[k].size)
@@ -1100,8 +1091,6 @@ static int pq_frame_config_internal(struct drm_crtc *crtc, struct cmdq_pkt *cmdq
 				__func__, cmd, ksize, usize, PQ_MAX_DATA_SIZE_EXT);
 			continue;
 		}
-		copy_size = single && cmd == PQ_C3D_SET_LUT ?
-			offsetof(struct DISP_C3D_LUT, bin_num) : usize;
 		if (usize != ksize && ksize != 0)
 			DDPMSG("[E][PQ] %s cmd %d usize %d, ksize %d not match!\n", __func__, cmd, usize, ksize);
 
@@ -1121,49 +1110,20 @@ static int pq_frame_config_internal(struct drm_crtc *crtc, struct cmdq_pkt *cmdq
 					kdata = kmalloc(in_size, GFP_KERNEL);
 
 				if (!kdata) {
-					if (single)
-						result = -ENOMEM;
 					PQ_ERR("%s:%d, kdata alloc failed comp:%d,%d\n",
 							__func__, __LINE__, comp->id, cmd);
 					continue;
 				}
 				if (copy_from_user(kdata, (void __user *)requests[k].data,
-						copy_size) == 0) {
-					int status;
+						usize) == 0) {
 					mtk_drm_trace_begin("frame_config(compId: %d)", comp->id);
 
-					if (single && cmd == PQ_CCORR_SET_CCORR) {
-						struct DRM_DISP_CCORR_COEF_T *coef = (void *)kdata;
-						struct mtk_disp_ccorr *cc = comp_to_ccorr(comp);
-						u32 layout = cc->primary_data->disp_ccorr_caps.ccorr_linear;
-
-						if ((u32)coef->hw_id > 1) {
-							result = -EINVAL;
-							mtk_drm_trace_end();
-							continue;
-						}
-						coef->linear = (layout >> (4 * coef->hw_id)) & 1;
-						if (coef->linear != cc->is_linear) {
-							mtk_drm_trace_end();
-							continue;
-						}
-					}
-					if (single && cmd == PQ_C3D_SET_LUT) {
-						struct DISP_C3D_LUT *lut = (void *)kdata;
-
-						lut->bin_num = comp_to_c3d(comp)->bin_num;
-					}
-					status = mtk_ddp_comp_pq_frame_config(comp, pq_cmdq_handle,
-							cmd, kdata, usize);
-					if (single)
-						result = status;
-					if (status < 0)
+					if (mtk_ddp_comp_pq_frame_config(comp, pq_cmdq_handle,
+							cmd, kdata, usize) < 0)
 						PQ_ERR("%s:%d, config failed, comp:%d,%d\n",
 							__func__, __LINE__, comp->id, cmd);
 
 					mtk_drm_trace_end();
-				} else if (single) {
-					result = -EFAULT;
 				}
 
 				if (kdata != stack_kdata)
@@ -1230,8 +1190,6 @@ static int pq_frame_config_internal(struct drm_crtc *crtc, struct cmdq_pkt *cmdq
 		if (user_lock)
 			mtk_vidle_user_power_keep(DISP_VIDLE_USER_CRTC);
 		if (cmdq_pkt_flush_threaded(pq_cmdq_handle, frame_cmdq_cb, cb_data) < 0) {
-			if (single)
-				result = -EIO;
 			PQ_ERR("failed to flush %s\n", __func__);
 			if (need_wait_done) {
 				need_wait_done = false;
@@ -1257,130 +1215,7 @@ static int pq_frame_config_internal(struct drm_crtc *crtc, struct cmdq_pkt *cmdq
 	DDPDBG("%s:%d --\n", __func__, __LINE__);
 	mtk_drm_trace_end();
 
-	return result;
-}
-
-int disp_pq_helper_frame_config(struct drm_crtc *crtc, struct cmdq_pkt *cmdq_handle,
-	void *data, bool user_lock)
-{
-	return pq_frame_config_internal(crtc, cmdq_handle, data, user_lock, NULL);
-}
-
-int mtk_xaga_ccorr_irq(struct drm_device *dev, void *data, struct drm_file *file)
-{
-	struct drm_crtc *crtc = drm_crtc_from_index(dev, 0);
-	struct mtk_pq_disp_info info = {};
-	struct mtk_ddp_comp *comp;
-	int ret;
-
-	if (!crtc || !drm_crtc_find(dev, file, crtc->base.id))
-		return -ENODEV;
-	comp = mtk_ddp_comp_sel_in_cur_crtc_path(to_mtk_crtc(crtc), MTK_DISP_CCORR, 0);
-	if (IS_ERR_OR_NULL(comp))
-		return -ENODEV;
-	ret = disp_ccorr_act_get_irq(comp, &info);
-	if (ret)
-		return ret;
-	return put_user(info.backlight, (int __user *)data);
-}
-
-int mtk_xaga_ccorr_ioctl(struct drm_device *dev, void *data, struct drm_file *file)
-{
-	struct drm_crtc *crtc = drm_crtc_from_index(dev, 0);
-	struct mtk_drm_pq_param req = {
-		.cmd = (MTK_DISP_PQ_CCORR << 16) | PQ_CCORR_SET_CCORR,
-		.size = sizeof(struct DRM_DISP_CCORR_COEF_T), .data = data,
-	};
-	struct mtk_drm_pq_config_ctl params = {
-		.len = 1, .check_trigger = CHECK_TRIGGER_DELAY, .data = data,
-	};
-
-	/* Only the common prefix is used on L16. The last three words are DC metadata. */
-	static_assert(sizeof(struct DRM_DISP_CCORR_COEF_T) + 3 * sizeof(u32) ==
-		      _IOC_SIZE(XAGA_CCORR_SET));
-	if (!crtc || !drm_crtc_find(dev, file, crtc->base.id) ||
-	    !to_mtk_crtc(crtc)->pq_data ||
-	    !atomic_read(&to_mtk_crtc(crtc)->pq_data->pipe_info_filled))
-		return -ENODEV;
-	return pq_frame_config_internal(crtc, NULL, &params, true, &req);
-}
-
-int mtk_xaga_c3d_ioctl(struct drm_device *dev, void *data, struct drm_file *file)
-{
-	struct xaga_c3d_request *r = data;
-	struct drm_crtc *crtc = drm_crtc_from_index(dev, 0);
-	struct mtk_drm_private *priv = dev->dev_private;
-	struct mtk_ddp_comp *comp = priv->ddp_comp[DDP_COMPONENT_C3D0];
-	struct mtk_disp_c3d *c;
-	struct mtk_drm_pq_param req = {
-		.cmd = (MTK_DISP_PQ_C3D << 16) | PQ_C3D_SET_LUT,
-		.size = sizeof(struct DISP_C3D_LUT), .data = r->arg,
-	};
-	struct mtk_drm_pq_config_ctl params = {
-		.len = 1, .check_trigger = CHECK_TRIGGER_DELAY, .data = r->arg,
-	};
-	struct mtk_pq_relay_enable relay = {
-		.relay_engines = MTK_DISP_PQ_C3D_RELAY, .caller = PQ_FEATURE_HAL_USER,
-	};
-	u32 value;
-	int ret;
-
-	static_assert(offsetof(struct DISP_C3D_LUT, bin_num) == _IOC_SIZE(XAGA_C3D_LUT));
-	if (!crtc || !drm_crtc_find(dev, file, crtc->base.id) || !comp ||
-	    comp->mtk_crtc != to_mtk_crtc(crtc))
-		return -ENODEV;
-	c = comp_to_c3d(comp);
-	switch (r->cmd) {
-	case XAGA_C3D_BINS:
-		return put_user(c->bin_num, (u32 __user *)r->arg);
-	case XAGA_C3D_IRQ:
-		return wait_event_interruptible(c->legacy_frame_wq,
-			atomic_read(&c->legacy_events) && atomic_xchg(&c->legacy_frame, 0));
-	case XAGA_C3D_EVENT:
-		if (get_user(value, (u32 __user *)r->arg))
-			return -EFAULT;
-		atomic_set(&c->legacy_events, !!value);
-		if (value)
-			mtk_crtc_check_trigger(comp->mtk_crtc, true, true);
-		else
-			atomic_set(&c->legacy_frame, 0);
-		return 0;
-	}
-	if (!comp->mtk_crtc->pq_data ||
-	    !atomic_read(&comp->mtk_crtc->pq_data->pipe_info_filled))
-		return -ENODEV;
-	if (r->cmd == XAGA_C3D_BYPASS) {
-		if (get_user(value, (u32 __user *)r->arg))
-			return -EFAULT;
-		relay.enable = !!value;
-		return disp_pq_proxy_virtual_relay_engines(crtc, &relay);
-	}
-	if (r->cmd != XAGA_C3D_LUT)
-		return -EINVAL;
-	ret = pq_frame_config_internal(crtc, NULL, &params, true, &req);
-	if (ret < 0)
-		pr_warn_ratelimited("Xaga C3D LUT failed: %d\n", ret);
-	return ret < 0 ? ret : 0;
-}
-
-/* The legacy service passes a single payload for the primary display. */
-int mtk_xaga_gamma_ioctl(struct drm_device *dev, void *data, struct drm_file *file)
-{
-	struct drm_crtc *crtc = drm_crtc_from_index(dev, 0);
-	struct mtk_drm_pq_param req = {
-		.cmd = (MTK_DISP_PQ_GAMMA << 16) | PQ_GAMMA_SET_12BIT_GAMMALUT,
-		.size = sizeof(struct DISP_GAMMA_12BIT_LUT_T),
-		.data = data,
-	};
-	struct mtk_drm_pq_config_ctl params = {
-		.len = 1, .check_trigger = CHECK_TRIGGER_DELAY, .data = data,
-	};
-
-	if (!crtc || !drm_crtc_find(dev, file, crtc->base.id) ||
-	    !to_mtk_crtc(crtc)->pq_data ||
-	    !atomic_read(&to_mtk_crtc(crtc)->pq_data->pipe_info_filled))
-		return -ENODEV;
-	return pq_frame_config_internal(crtc, NULL, &params, true, &req);
+	return 0;
 }
 
 static void disp_pq_helper_fill_tuning_table(struct mtk_ddp_comp *comp,

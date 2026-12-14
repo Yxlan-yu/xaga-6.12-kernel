@@ -530,7 +530,7 @@ static void vsys_timer_callback(struct timer_list *timer)
 
 static void setup_vsys_timer(void)
 {
-	timer_delete_sync(&vsys_timer);
+	del_timer_sync(&vsys_timer);
 	mod_timer(&vsys_timer, jiffies + msecs_to_jiffies(50));
 }
 

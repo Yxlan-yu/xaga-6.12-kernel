@@ -574,7 +574,7 @@ EXPORT_SYMBOL(get_adsp_aee_buffer);
  */
 
 static ssize_t adsp_dump_show(struct file *filep, struct kobject *kobj,
-				const struct bin_attribute *attr,
+				struct bin_attribute *attr,
 				char *buf, loff_t offset, size_t size)
 {
 	ssize_t n = 0;
@@ -601,7 +601,7 @@ static ssize_t adsp_dump_show(struct file *filep, struct kobject *kobj,
 }
 #if IS_ENABLED(CONFIG_MTK_AUDIODSP_DEBUG_SUPPORT)
 static ssize_t adsp_dump_ke_show(struct file *filep, struct kobject *kobj,
-				const struct bin_attribute *attr,
+				struct bin_attribute *attr,
 				char *buf, loff_t offset, size_t size)
 {
 	unsigned long tmp[2];
@@ -634,7 +634,7 @@ static ssize_t adsp_dump_ke_show(struct file *filep, struct kobject *kobj,
 }
 
 static ssize_t adsp_dump_log_show(struct file *filep, struct kobject *kobj,
-				const struct bin_attribute *attr,
+				struct bin_attribute *attr,
 				char *buf, loff_t offset, size_t size)
 {
 	ssize_t n = 0;
@@ -698,7 +698,7 @@ static inline ssize_t suppress_ee_store(struct device *dev,
 DEVICE_ATTR_WO(suppress_ee);
 #endif
 
-static const struct bin_attribute *adsp_excep_bin_attrs[] = {
+static struct bin_attribute *adsp_excep_bin_attrs[] = {
 	&bin_attr_adsp_dump,
 #if IS_ENABLED(CONFIG_MTK_AUDIODSP_DEBUG_SUPPORT)
 	&bin_attr_adsp_dump_ke,

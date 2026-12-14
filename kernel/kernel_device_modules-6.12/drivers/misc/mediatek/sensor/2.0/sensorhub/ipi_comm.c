@@ -6,7 +6,6 @@
 #define pr_fmt(fmt) "ipi_comm " fmt
 
 #include <linux/module.h>
-#include <linux/of.h>
 #include <linux/workqueue.h>
 #include <linux/spinlock.h>
 #include <linux/completion.h>
@@ -44,42 +43,6 @@ static struct ipi_hw_transfer hw_transfer;
 static DEFINE_SPINLOCK(hw_transfer_lock);
 static uint8_t ctrl_payload[PIN_IN_SIZE_SENSOR_CTRL * MBOX_SLOT_SIZE];
 static uint8_t notify_payload[PIN_IN_SIZE_SENSOR_NOTIFY * MBOX_SLOT_SIZE];
-
-/* Xaga firmware sends optional Elliptic notifications on SCP mailbox 4.
- * Keep the firmware pin layout intact even without an Elliptic client.
- */
-#define XAGA_ELLIPTIC_RX 40
-static u32 elliptic_rx[10];
-static bool elliptic_registered;
-
-static int xaga_elliptic_notify(unsigned int id, void *priv, void *data,
-				unsigned int len)
-{
-	pr_info_once("received Elliptic IPI %u (%u bytes)\n", id, len);
-	return 0;
-}
-
-static void xaga_register_elliptic(void)
-{
-	struct mtk_mbox_pin_recv *pin;
-	int ret;
-
-	if (!of_machine_is_compatible("mediatek,MT6895") ||
-	    !of_property_present(of_root, "xaga,dt-ver") || !scp_ipidev.ipi_inited)
-		return;
-	pin = scp_ipidev.table[XAGA_ELLIPTIC_RX].pin_recv;
-	if (!pin || pin->mbox != 4 || pin->msg_size != ARRAY_SIZE(elliptic_rx))
-		return;
-	ret = mtk_ipi_register(&scp_ipidev, XAGA_ELLIPTIC_RX,
-			       xaga_elliptic_notify, NULL, elliptic_rx);
-	if (!ret) {
-		elliptic_registered = true;
-		pr_info("registered Elliptic RX on IPI 40\n");
-	} else if (ret != IPI_DUPLEX) {
-		pr_err("Elliptic RX registration failed: %d\n", ret);
-	}
-}
-
 
 static inline int ipi_retry_transfer(int id, void *tx, int tx_len)
 {
@@ -341,7 +304,6 @@ int ipi_comm_init(void)
 		pr_err("create workqueue fail\n");
 		return -1;
 	}
-	xaga_register_elliptic();
 	ret = mtk_ipi_register(&scp_ipidev, IPI_IN_SENSOR_CTRL,
 		ipi_comm_ctrl_handler, NULL, ctrl_payload);
 	if (ret < 0)
@@ -355,10 +317,6 @@ int ipi_comm_init(void)
 
 void ipi_comm_exit(void)
 {
-	if (elliptic_registered) {
-		mtk_ipi_unregister(&scp_ipidev, XAGA_ELLIPTIC_RX);
-		elliptic_registered = false;
-	}
 	mtk_ipi_unregister(&scp_ipidev, IPI_IN_SENSOR_CTRL);
 	mtk_ipi_unregister(&scp_ipidev, IPI_IN_SENSOR_NOTIFY);
 	flush_workqueue(controller.workqueue);

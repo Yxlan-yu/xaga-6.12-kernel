@@ -7565,25 +7565,12 @@ static void refill_mipitx_impedance_mt6993(struct mtk_mipi_tx *mipi_tx)
 static int mtk_mipi_tx_power_on(struct phy *phy)
 {
 	struct mtk_mipi_tx *mipi_tx = phy_get_drvdata(phy);
-	bool inherit = !mipi_tx->first_power_on_done &&
-		of_device_is_compatible(mipi_tx->dev->of_node, "mediatek,mt6895-mipi-tx") &&
-		of_property_present(of_root, "xaga,dt-ver") &&
-		mtk_is_mipi_tx_enable(&mipi_tx->pll_hw);
 	int ret;
 
 	/* Power up core and enable PLL */
 	ret = clk_prepare_enable(mipi_tx->pll);
 	if (ret < 0)
 		return ret;
-
-	/* Keep the CCF reference, but do not rewrite the five active
-	 * D-PHY lanes during the first handoff of a running display.
-	 */
-	mipi_tx->first_power_on_done = true;
-	if (inherit) {
-		dev_info(mipi_tx->dev, "XAGA-DRM inherited live D-PHY calibration\n");
-		return 0;
-	}
 
 	/* Enable DSI Lane LDO outputs, disable pad tie low */
 	if (mipi_tx->driver_data->power_on_signal)

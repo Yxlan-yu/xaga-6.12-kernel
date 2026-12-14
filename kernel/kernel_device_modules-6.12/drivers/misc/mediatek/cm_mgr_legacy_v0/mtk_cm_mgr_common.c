@@ -36,10 +36,10 @@
 #include "mtk_cm_mgr_common.h"
 //#include <linux/soc/mediatek/mtk-pm-qos.h>
 
-#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DVFSRC)
+#if IS_ENABLED(CONFIG_MTK_DVFSRC)
 #include <linux/soc/mediatek/mtk_dvfsrc.h>
 #include <dvfsrc-exp.h>
-#endif /* CONFIG_DEVICE_MODULES_MTK_DVFSRC */
+#endif /* CONFIG_MTK_DVFSRC */
 
 #if IS_ENABLED(CONFIG_MTK_PLAT_POWER_MT6761) || IS_ENABLED(CONFIG_MTK_PLAT_POWER_MT6765)
 #undef USE_CM_MGR_AT_SSPM

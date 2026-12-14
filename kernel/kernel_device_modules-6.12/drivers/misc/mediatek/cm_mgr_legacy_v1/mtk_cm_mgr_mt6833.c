@@ -34,9 +34,9 @@
 #include <linux/pm_domain.h>
 #include <linux/pm_opp.h>
 #include <linux/interconnect.h>
-#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DVFSRC)
+#if IS_ENABLED(CONFIG_MTK_DVFSRC)
 #include "dvfsrc-exp.h"
-#endif /* CONFIG_DEVICE_MODULES_MTK_DVFSRC */
+#endif /* CONFIG_MTK_DVFSRC */
 #include "mtk_cm_mgr_mt6833.h"
 #include "mtk_cm_mgr_common.h"
 
@@ -313,9 +313,9 @@ static int platform_cm_mgr_probe(struct platform_device *pdev)
 {
 	int ret;
 	struct device_node *node = pdev->dev.of_node;
-#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DVFSRC)
+#if IS_ENABLED(CONFIG_MTK_DVFSRC)
 	int i;
-#endif /* CONFIG_DEVICE_MODULES_MTK_DVFSRC */
+#endif /* CONFIG_MTK_DVFSRC */
 	struct icc_path *bw_path;
 
 	ret = cm_mgr_common_init();
@@ -351,12 +351,12 @@ static int platform_cm_mgr_probe(struct platform_device *pdev)
 			goto ERROR;
 		}
 
-#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DVFSRC)
+#if IS_ENABLED(CONFIG_MTK_DVFSRC)
 		for (i = 0; i < ret; i++) {
 			cm_mgr_perfs[i] =
 				dvfsrc_get_required_opp_peak_bw(node, i);
 		}
-#endif /* CONFIG_DEVICE_MODULES_MTK_DVFSRC */
+#endif /* CONFIG_MTK_DVFSRC */
 		cm_mgr_set_num_array(ret - 2);
 	} else
 		cm_mgr_set_num_array(0);

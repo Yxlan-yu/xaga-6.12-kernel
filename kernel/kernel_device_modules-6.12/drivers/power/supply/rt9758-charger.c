@@ -682,7 +682,7 @@ static int rt9758_charger_probe(struct i2c_client *i2c)
 	priv->desc.get_property = rt9758_charger_get_property;
 	priv->desc.set_property = rt9758_charger_set_property;
 
-	cfg.fwnode = dev_fwnode(&i2c->dev);
+	cfg.of_node = i2c->dev.of_node;
 	cfg.drv_data = priv;
 
 	priv->psy = devm_power_supply_register(&i2c->dev, &priv->desc, &cfg);

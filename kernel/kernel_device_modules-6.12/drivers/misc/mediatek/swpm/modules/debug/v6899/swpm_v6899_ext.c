@@ -596,6 +596,6 @@ void swpm_v6899_ext_init(void)
 
 void swpm_v6899_ext_exit(void)
 {
-	timer_delete_sync(&swpm_sp_timer);
+	del_timer_sync(&swpm_sp_timer);
 }
 

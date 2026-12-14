@@ -67,24 +67,6 @@ int mtk_drm_ioctl_pq_frame_config(struct drm_device *dev, void *data,
 	struct drm_file *file_priv);
 int mtk_drm_ioctl_pq_proxy(struct drm_device *dev, void *data,
 	struct drm_file *file_priv);
-/* Legacy CCORR adds two DC CRC coefficients and a threshold after the matrix. */
-#define XAGA_CCORR_SET DRM_IOWR(DRM_COMMAND_BASE + 0x20, __u32[18])
-#define XAGA_CCORR_IRQ DRM_IOWR(DRM_COMMAND_BASE + 0x22, __u32)
-int mtk_xaga_ccorr_ioctl(struct drm_device *dev, void *data, struct drm_file *file);
-int mtk_xaga_ccorr_irq(struct drm_device *dev, void *data, struct drm_file *file);
-
-struct xaga_c3d_request {
-	unsigned int cmd;
-	void __user *arg;
-};
-
-#define XAGA_C3D_BINS DRM_IOWR(DRM_COMMAND_BASE + 0x40, unsigned int)
-#define XAGA_C3D_IRQ DRM_IOWR(DRM_COMMAND_BASE + 0x41, unsigned int)
-#define XAGA_C3D_EVENT DRM_IOWR(DRM_COMMAND_BASE + 0x42, unsigned int)
-#define XAGA_C3D_LUT DRM_IOWR(DRM_COMMAND_BASE + 0x44, __u32[34])
-#define XAGA_C3D_BYPASS DRM_IOWR(DRM_COMMAND_BASE + 0x45, unsigned int)
-int mtk_xaga_c3d_ioctl(struct drm_device *dev, void *data, struct drm_file *file);
-int mtk_xaga_gamma_ioctl(struct drm_device *dev, void *data, struct drm_file *file);
 int disp_pq_helper_frame_config(struct drm_crtc *crtc, struct cmdq_pkt *cmdq_handle,
 	void *data, bool user_lock);
 int disp_pq_helper_fill_comp_pipe_info(struct mtk_ddp_comp *comp, int *path_order,

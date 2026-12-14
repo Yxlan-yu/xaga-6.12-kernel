@@ -3271,7 +3271,7 @@ static int mt6360_pmu_chg_probe(struct platform_device *pdev)
 	mci->psy_desc.name = pdata->chg_name;
 
 	charger_cfg.drv_data = mci;
-	charger_cfg.fwnode = dev_fwnode(&pdev->dev);
+	charger_cfg.of_node = pdev->dev.of_node;
 	charger_cfg.supplied_to = mt6360_charger_supplied_to;
 	charger_cfg.num_supplicants = ARRAY_SIZE(mt6360_charger_supplied_to);
 	mci->psy = devm_power_supply_register(&pdev->dev,

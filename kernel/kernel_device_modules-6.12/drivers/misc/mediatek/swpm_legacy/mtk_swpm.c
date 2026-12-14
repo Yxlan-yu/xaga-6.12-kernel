@@ -244,7 +244,7 @@ static ssize_t enable_proc_write(struct file *file,
 			}
 		} else {
 			if (swpm_timer.function != NULL)
-				timer_delete(&swpm_timer);
+				del_timer(&swpm_timer);
 		}
 		swpm_unlock(&swpm_mutex);
 	} else {

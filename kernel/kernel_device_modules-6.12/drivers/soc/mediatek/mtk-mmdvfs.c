@@ -906,28 +906,12 @@ static int mmdvfs_probe(struct platform_device *pdev)
 
 	//get vcore_ena
 	dvfsrc_node = of_parse_phandle(dev->of_node, "mediatek,dvfsrc", 0);
-	/* Legacy MT6895 trees only link the supply. Its parent carries
-	 * the same bring-up flag as the explicit DVFSRC phandle.
-	 */
-	if (!dvfsrc_node) {
-		struct device_node *supply, *parent;
-
-		supply = of_parse_phandle(dev->of_node, "dvfsrc-vcore-supply", 0);
-		parent = of_get_parent(supply);
-		of_node_put(supply);
-		if (of_device_is_compatible(parent, "mediatek,mt6895-dvfsrc") &&
-		    of_device_is_available(parent))
-			dvfsrc_node = parent;
-		else
-			of_node_put(parent);
-	}
 	if (!dvfsrc_node)
 		pr_notice("%s: find dvfsrc node failed\n", __func__);
 	else {
 		of_property_read_u32(dvfsrc_node, "dvfsrc-bringup", &vcore_is_bringup);
 		if (!vcore_is_bringup) //vcore_is_bringup = 0 represent vcore is enable
 			drv_data->vcore_ena = true;
-		of_node_put(dvfsrc_node);
 	}
 	pr_notice("%s: vcore_ena:%d\n", __func__, drv_data->vcore_ena);
 

@@ -1603,10 +1603,7 @@ static s32 rdma_config_frame(struct mml_comp *comp, struct mml_task *task,
 
 	const phys_addr_t base_pa = comp->base_pa;
 	const u8 hw_pipe = cfg->path[ccfg->pipe]->hw_pipe;
-	/* MT6895 programs ordinary frames directly, as in the vendor driver. */
-	const bool write_sec = !mml_slt && rdma->data->write_sec_reg &&
-		(src->secure || (rdma->data != &mt6895_rdma0_data &&
-				 rdma->data != &mt6895_rdma1_data));
+	const bool write_sec = mml_slt ? false : rdma->data->write_sec_reg;
 	const u32 dst_fmt = cfg->info.dest[ccfg->node->out_idx].data.format;
 	u8 simple_mode = 1;
 	u8 filter_mode;
@@ -2103,10 +2100,7 @@ static s32 rdma_config_tile(struct mml_comp *comp, struct mml_task *task,
 
 	const phys_addr_t base_pa = comp->base_pa;
 	const u8 hw_pipe = cfg->path[ccfg->pipe]->hw_pipe;
-	/* MT6895 programs ordinary frames directly, as in the vendor driver. */
-	const bool write_sec = !mml_slt && rdma->data->write_sec_reg &&
-		(src->secure || (rdma->data != &mt6895_rdma0_data &&
-				 rdma->data != &mt6895_rdma1_data));
+	const bool write_sec = mml_slt ? false : rdma->data->write_sec_reg;
 
 	struct mml_tile_engine *tile = config_get_tile(cfg, ccfg, idx);
 
@@ -3122,5 +3116,5 @@ MODULE_PARM_DESC(rdma_debug, "mml rdma debug case");
 
 MODULE_AUTHOR("Dennis-YC Hsieh <dennis-yc.hsieh@mediatek.com>");
 MODULE_DESCRIPTION("MediaTek SoC display MML RDMA driver");
-MODULE_IMPORT_NS("DMA_BUF");
+MODULE_IMPORT_NS(DMA_BUF);
 MODULE_LICENSE("GPL v2");

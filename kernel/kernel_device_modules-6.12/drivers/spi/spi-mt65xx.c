@@ -1859,7 +1859,7 @@ static int mtk_spi_probe(struct platform_device *pdev)
 	struct regulator *reg = NULL;
 	u32 volt = 0;
 #endif
-	ctrl = spi_alloc_host(&pdev->dev, sizeof(*mdata));
+	ctrl = spi_alloc_master(&pdev->dev, sizeof(*mdata));
 	if (!ctrl) {
 		dev_err(&pdev->dev, "failed to alloc spi master\n");
 		return -ENOMEM;

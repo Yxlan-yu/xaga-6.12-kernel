@@ -18,10 +18,10 @@
 	(SNDRV_PCM_FMTBIT_S16_LE | SNDRV_PCM_FMTBIT_S24_LE | \
 	 SNDRV_PCM_FMTBIT_S32_LE)
 
-static int mtk_dai_stub_compress_new(struct snd_soc_pcm_runtime *rtd)
+static int mtk_dai_stub_compress_new(struct snd_soc_pcm_runtime *rtd, int num)
 {
 #if IS_ENABLED(CONFIG_SND_SOC_COMPRESS)
-	return snd_soc_new_compress(rtd);
+	snd_soc_new_compress(rtd, num);
 #endif
 	return 0;
 }

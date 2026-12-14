@@ -215,7 +215,6 @@ struct mtk_smi {
 	u32				pd_id;
 	struct mutex			pd_lock;
 	struct work_struct		pd_work;
-	bool lk_hold;
 };
 
 struct mtk_smi_larb { /* larb: local arbiter */
@@ -4539,27 +4538,6 @@ static void is_mpu_violation(struct device *dev, bool is_probe_start)
 }
 
 
-/* The LK dual-pipe scanout predates runtime PM. Hold its suppliers
- * through deferred probing, then hand each reference to the active
- * consumer's PM link. The DT already holds common 3 and both LARBs.
- */
-static void xaga_smi_drop_lk(struct mtk_smi *smi)
-{
-	if (smi && xchg(&smi->lk_hold, false)) {
-		dev_info(smi->dev, "XAGA-SMI handoff common %d\n", smi->commid);
-		pm_runtime_put(smi->dev);
-	}
-}
-
-static void xaga_smi_take_over(struct mtk_smi *smi)
-{
-	int i;
-
-	for (i = 0; i < LARB_MAX_COMMON; i++)
-		if (smi->smi_common_dev[i])
-			xaga_smi_drop_lk(dev_get_drvdata(smi->smi_common_dev[i]));
-}
-
 static int mtk_smi_larb_probe(struct platform_device *pdev)
 {
 	struct mtk_smi_larb *larb;
@@ -4710,12 +4688,8 @@ static int mtk_smi_larb_probe(struct platform_device *pdev)
 			dev_notice(dev, "Unable to enable SMI LARB%d. ret:%d\n",
 				larb->larbid, ret);
 			pm_runtime_put_sync(dev);
-		} else {
+		} else
 			init_power_on_dev[init_power_on_num++] = &larb->smi;
-			if ((larb->larbid == 0 || larb->larbid == 20) &&
-			    of_property_present(of_root, "xaga,dt-ver"))
-				xaga_smi_take_over(&larb->smi);
-		}
 	}
 	if (of_property_read_bool(dev->of_node, "skip-busy-check"))
 		larb->skip_busy_check = true;
@@ -6648,20 +6622,6 @@ static int mtk_smi_common_probe(struct platform_device *pdev)
 			pm_runtime_put_sync(dev);
 		} else
 			init_power_on_dev[init_power_on_num++] = common;
-	} else if (common->ctrl_type == PM_CTRL &&
-		   of_machine_is_compatible("mediatek,MT6895") &&
-		   of_property_present(of_root, "xaga,dt-ver") &&
-		   (common->commid == 0 || common->commid == 1 ||
-		    (common->commid >= 4 && common->commid <= 6))) {
-		ret = pm_runtime_resume_and_get(dev);
-		if (ret < 0) {
-			dev_warn(dev, "LK display PM hold failed: %d\n", ret);
-		} else {
-			common->lk_hold = true;
-			dev_info(dev, "XAGA-SMI hold common %d\n", common->commid);
-			if (common->commid <= 1)
-				xaga_smi_take_over(common);
-		}
 	}
 	if (of_property_read_bool(dev->of_node, "skip-busy-check"))
 		common->skip_busy_check = true;
@@ -6685,7 +6645,6 @@ static int mtk_smi_common_probe(struct platform_device *pdev)
 
 static void mtk_smi_common_remove(struct platform_device *pdev)
 {
-	xaga_smi_drop_lk(platform_get_drvdata(pdev));
 	pm_runtime_disable(&pdev->dev);
 }
 

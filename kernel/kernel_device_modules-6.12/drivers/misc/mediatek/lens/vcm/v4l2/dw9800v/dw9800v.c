@@ -4,7 +4,6 @@
 #include <linux/delay.h>
 #include <linux/i2c.h>
 #include <linux/module.h>
-#include <linux/of.h>
 #include <linux/regulator/consumer.h>
 #include <linux/pinctrl/consumer.h>
 #include <media/v4l2-ctrls.h>
@@ -229,8 +228,7 @@ static int dw9800v_power_off(struct dw9800v_device *dw9800v)
 	if (ret)
 		return ret;
 
-	if (dw9800v->vdd)
-		ret = regulator_disable(dw9800v->vdd);
+	ret = regulator_disable(dw9800v->vdd);
 	if (ret)
 		return ret;
 
@@ -254,20 +252,16 @@ static int dw9800v_power_on(struct dw9800v_device *dw9800v)
 	if (ret < 0)
 		return ret;
 
-	if (dw9800v->vdd) {
-		ret = regulator_enable(dw9800v->vdd);
-		if (ret < 0) {
-			regulator_disable(dw9800v->vin);
-			return ret;
-		}
-	}
+	ret = regulator_enable(dw9800v->vdd);
+	if (ret < 0)
+		return ret;
 
 	if (dw9800v->vcamaf_pinctrl && dw9800v->vcamaf_on)
 		ret = pinctrl_select_state(dw9800v->vcamaf_pinctrl,
 					dw9800v->vcamaf_on);
 
 	if (ret < 0)
-		goto fail;
+		return ret;
 
 	/*
 	 * TODO(b/139784289): Confirm hardware requirements and adjust/remove
@@ -296,8 +290,7 @@ static int dw9800v_power_on(struct dw9800v_device *dw9800v)
 
 fail:
 	regulator_disable(dw9800v->vin);
-	if (dw9800v->vdd)
-		regulator_disable(dw9800v->vdd);
+	regulator_disable(dw9800v->vdd);
 	if (dw9800v->vcamaf_pinctrl && dw9800v->vcamaf_off) {
 		pinctrl_select_state(dw9800v->vcamaf_pinctrl,
 				dw9800v->vcamaf_off);
@@ -326,7 +319,10 @@ static int dw9800v_open(struct v4l2_subdev *sd, struct v4l2_subdev_fh *fh)
 	struct dw9800v_device *dw9800v = sd_to_dw9800v_vcm(sd);
 
 	LOG_INF("+\n");
-	return dw9800v_power_on(dw9800v);
+	dw9800v_power_on(dw9800v);
+	LOG_INF("-\n");
+
+	return 0;
 }
 
 static int dw9800v_close(struct v4l2_subdev *sd, struct v4l2_subdev_fh *fh)
@@ -386,28 +382,21 @@ static int dw9800v_probe(struct i2c_client *client)
 	if (!dw9800v)
 		return -ENOMEM;
 
-	/* Xaga describes the shared focus rail on the adjacent main sensor. */
-	if (!of_property_present(dev->of_node, "vin-supply") &&
-	    !of_property_present(dev->of_node, "vdd-supply")) {
-		struct device_node *sensor;
+	dw9800v->vin = devm_regulator_get(dev, "vin");
+	if (IS_ERR(dw9800v->vin)) {
+		ret = PTR_ERR(dw9800v->vin);
+		if (ret != -EPROBE_DEFER)
+			LOG_INF("cannot get vin regulator\n");
+		return ret;
+	}
 
-		for_each_available_child_of_node(client->adapter->dev.of_node, sensor) {
-			if (!of_device_is_compatible(sensor, "mediatek,imgsensor0") ||
-			    !of_property_present(sensor, "afvdd-supply"))
-				continue;
-			dw9800v->vin = devm_of_regulator_get_optional(dev, sensor, "afvdd");
-			of_node_put(sensor);
-			break;
-		}
+	dw9800v->vdd = devm_regulator_get(dev, "vdd");
+	if (IS_ERR(dw9800v->vdd)) {
+		ret = PTR_ERR(dw9800v->vdd);
+		if (ret != -EPROBE_DEFER)
+			LOG_INF("cannot get vdd regulator\n");
+		return ret;
 	}
-	if (!dw9800v->vin) {
-		dw9800v->vin = devm_regulator_get(dev, "vin");
-		dw9800v->vdd = devm_regulator_get(dev, "vdd");
-		if (IS_ERR(dw9800v->vdd))
-			return PTR_ERR(dw9800v->vdd);
-	}
-	if (IS_ERR(dw9800v->vin))
-		return PTR_ERR(dw9800v->vin);
 
 	dw9800v->vcamaf_pinctrl = devm_pinctrl_get(dev);
 	if (IS_ERR(dw9800v->vcamaf_pinctrl)) {

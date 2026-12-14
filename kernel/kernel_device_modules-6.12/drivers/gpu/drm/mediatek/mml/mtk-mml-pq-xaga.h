@@ -28,6 +28,30 @@ struct xaga_mml_pq_comp_config_result {
 	struct mml_pq_reg *color_regs;
 };
 
+struct xaga_mml_pq_video_param {
+	uint32_t video_id;
+	uint32_t  time_stamp;
+	bool ishdr2sdr:1;
+	uint32_t param_table;
+	int32_t xml_mode_id;
+	int32_t buffer_fd;
+	int32_t qpsum;
+};
+
+struct xaga_mml_pq_param {
+	uint32_t enable;
+	uint32_t time_stamp;
+	uint32_t scenario;
+	uint32_t layer_id;
+	uint32_t disp_id;
+	uint32_t src_gamut;
+	uint32_t dst_gamut;
+	uint32_t src_hdr_video_mode;
+	uint32_t metadata_mem_id;
+	struct xaga_mml_pq_video_param video_param;
+	uint32_t user_info;
+};
+
 struct xaga_pq_input {
 	u32 result_job_id;
 	void __user *result;

@@ -36,8 +36,7 @@ static bool mtk_dec_tput_init(struct mtk_vcodec_dev *dev)
 {
 	const int op_item_num = 9;
 	const int tp_item_num = 4;
-	int bw_item_num = 2;
-	u32 version = 0, ports;
+	const int bw_item_num = 2;
 	struct platform_device *pdev;
 	int i, j, larb_cnt, ret;
 	u32 nmin, nmax, cnt;
@@ -180,15 +179,15 @@ static bool mtk_dec_tput_init(struct mtk_vcodec_dev *dev)
 		dev->vdec_tput[i].codec_type = 0;
 	}
 
-	/* MT6895 QoS v2 adds a LARB id before each type/bandwidth pair. */
-	of_property_read_u32(pdev->dev.of_node, "dvfs-qos-ver", &version);
-	if (version == 2)
-		bw_item_num = 3;
-	ret = of_property_count_u32_elems(pdev->dev.of_node, "bandwidth-table");
-	if (of_property_read_u32(pdev->dev.of_node, "interconnect-num", &ports) ||
-	    ports > MTK_VDEC_PORT_NUM || ret < 0 || ret != ports * bw_item_num)
-		return false;
-	dev->vdec_port_cnt = ports;
+	/* bw */
+	dev->vdec_port_cnt = of_property_count_u32_elems(pdev->dev.of_node,
+				"bandwidth-table") / bw_item_num;
+
+	if (dev->vdec_port_cnt > MTK_VDEC_PORT_NUM) {
+		mtk_v4l2_debug(0, "[VDEC] vdec port over limit %d > %d",
+			dev->vdec_port_cnt, MTK_VDEC_PORT_NUM);
+		dev->vdec_port_cnt = MTK_VDEC_PORT_NUM;
+	}
 
 	if (!dev->vdec_port_cnt) {
 		mtk_v4l2_debug(0, "[VDEC] bandwidth table not exist");
@@ -203,34 +202,24 @@ static bool mtk_dec_tput_init(struct mtk_vcodec_dev *dev)
 
 	for (i = 0; i < dev->vdec_port_cnt; i++) {
 		ret = of_property_read_u32_index(pdev->dev.of_node, "bandwidth-table",
-				(i + 1) * bw_item_num - 2, (u32 *)&dev->vdec_port_bw[i].port_type);
+				i * bw_item_num, (u32 *)&dev->vdec_port_bw[i].port_type);
 		if (ret) {
 			mtk_v4l2_debug(0, "[VDEC] Cannot get bw port type");
 			return false;
 		}
 
 		ret = of_property_read_u32_index(pdev->dev.of_node, "bandwidth-table",
-				(i + 1) * bw_item_num - 1, &dev->vdec_port_bw[i].port_base_bw);
+				i * bw_item_num + 1, &dev->vdec_port_bw[i].port_base_bw);
 		if (ret) {
 			mtk_v4l2_debug(0, "[VDEC] Cannot get base bw");
 			return false;
-		}
-
-		if (version == 2) {
-			const char *path;
-
-			if (of_property_read_string_index(pdev->dev.of_node,
-							  "interconnect-names", i, &path))
-				return false;
-			if (str_has_prefix(path, "path_larb"))
-				dev->vdec_port_bw[i].port_type = VCODEC_PORT_LARB_SUM;
 		}
 
 		/* larb port sum placeholder */
 		if (dev->vdec_port_bw[i].port_type == VCODEC_PORT_LARB_SUM) {
 			dev->vdec_port_bw[i].larb = dev->vdec_port_bw[i].port_base_bw;
 			dev->vdec_port_bw[i].port_base_bw = 0;
-			if (i + 1 < dev->vdec_port_cnt && larb_cnt + 1 < MTK_VDEC_HW_NUM)
+			if (i + 1 < dev->vdec_port_cnt)
 				dev->vdec_port_idx[++larb_cnt] = i + 1;
 		}
 	}

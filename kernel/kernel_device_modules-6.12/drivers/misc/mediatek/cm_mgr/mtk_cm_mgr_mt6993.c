@@ -41,9 +41,9 @@
 #if IS_ENABLED(CONFIG_MTK_THERMAL_INTERFACE)
 #include <thermal_interface.h>
 #endif
-#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DVFSRC)
+#if IS_ENABLED(CONFIG_MTK_DVFSRC)
 #include "dvfsrc-exp.h"
-#endif /* CONFIG_DEVICE_MODULES_MTK_DVFSRC */
+#endif /* CONFIG_MTK_DVFSRC */
 #include "mtk_cm_ipi.h"
 #include "mtk_cm_mgr_common.h"
 #include "mtk_cm_mgr_mt6993.h"
@@ -564,9 +564,9 @@ static void cm_mgr_thermal_routine(struct work_struct *work)
 }
 static int cm_mgr_check_dts_setting_mt6993(struct platform_device *pdev)
 {
-#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DVFSRC)
+#if IS_ENABLED(CONFIG_MTK_DVFSRC)
 	int i = 0;
-#endif /* CONFIG_DEVICE_MODULES_MTK_DVFSRC */
+#endif /* CONFIG_MTK_DVFSRC */
 	int ret = 0;
 	int temp = 0;
 	struct device_node *node = pdev->dev.of_node;
@@ -593,10 +593,10 @@ static int cm_mgr_check_dts_setting_mt6993(struct platform_device *pdev)
 		goto ERROR;
 	}
 
-#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DVFSRC)
+#if IS_ENABLED(CONFIG_MTK_DVFSRC)
 	for (i = 0; i < ret; i++)
 		cm_mgr_perfs[i] = dvfsrc_get_required_opp_peak_bw(node, i);
-#endif /* CONFIG_DEVICE_MODULES_MTK_DVFSRC */
+#endif /* CONFIG_MTK_DVFSRC */
 
 	ret = of_property_read_u32(node, "cm-mgr-num-array", &temp);
 	if (ret) {

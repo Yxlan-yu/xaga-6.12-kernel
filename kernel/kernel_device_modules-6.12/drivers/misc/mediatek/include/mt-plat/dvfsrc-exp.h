@@ -17,7 +17,7 @@
 #define MTK_DVFSRC_SW_REQ_VCORE_OPP	9
 #define MTK_DVFSRC_CURR_EMI_OPP        10
 
-#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DVFSRC)
+#if IS_ENABLED(CONFIG_MTK_DVFSRC)
 extern u32 dvfsrc_get_required_opp_peak_bw(struct device_node *np,
 					   int index);
 extern void dvfsrc_set_power_model_ddr_request(const struct device *dev, int level);
@@ -28,7 +28,7 @@ static inline u32 dvfsrc_get_required_opp_peak_bw(struct device_node *np,
 { return 0; }
 static inline u32 dvfsrc_get_required_opp_peak_bw_legacy(struct device_node *np, int index)
 { return 0; }
-#endif /* CONFIG_DEVICE_MODULES_MTK_DVFSRC */
+#endif /* CONFIG_MTK_DVFSRC */
 
 #if IS_ENABLED(CONFIG_MTK_DVFSRC_HELPER)
 extern int mtk_dvfsrc_query_opp_info(u32 id);

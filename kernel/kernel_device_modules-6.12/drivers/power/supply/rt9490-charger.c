@@ -2190,7 +2190,7 @@ static int rt9490_charger_probe(struct platform_device *pdev)
 	desc->get_property = rt9490_charger_get_property;
 	desc->set_property = rt9490_charger_set_property;
 
-	cfg.fwnode = dev_fwnode(&pdev->dev);
+	cfg.of_node = pdev->dev.of_node;
 	cfg.drv_data = data;
 	cfg.supplied_to = rt9490_charger_supplied_to;
 	cfg.num_supplicants = ARRAY_SIZE(rt9490_charger_supplied_to);

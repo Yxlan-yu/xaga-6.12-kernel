@@ -220,7 +220,7 @@ void timesync_start(void)
 
 void timesync_stop(void)
 {
-	timer_delete_sync(&timesync_timer);
+	del_timer_sync(&timesync_timer);
 }
 
 void timesync_resume(void)

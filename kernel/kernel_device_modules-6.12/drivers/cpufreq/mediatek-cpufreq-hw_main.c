@@ -263,7 +263,7 @@ static int mtk_cpufreq_hw_cpu_init(struct cpufreq_policy *policy)
 
 	latency = readl_relaxed(c->reg_bases[REG_FREQ_LATENCY]);
 	if (!latency)
-		latency = CPUFREQ_DEFAULT_TRANSITION_LATENCY_NS;
+		latency = CPUFREQ_ETERNAL;
 
 	/* us convert to ns */
 	latency = latency & 0xFFFFU;
@@ -353,6 +353,7 @@ static struct cpufreq_driver cpufreq_mtk_hw_driver = {
 	.fast_switch	= mtk_cpufreq_hw_fast_switch,
 	.ready		= mtk_cpufreq_ready,
 	.name		= "mtk-cpufreq-hw",
+	.attr		= cpufreq_generic_attr,
 };
 
 static int mtk_cpu_create_freq_table(struct platform_device *pdev,
