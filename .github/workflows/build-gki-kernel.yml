@@ -216,6 +216,7 @@ jobs:
           STOCK_VBOOT="$PWD/stock/vboot" \
           DTB="$PWD/out/dtb/xiaomi_mt6895_common.dtb" \
           DTBO="$PWD/out/dtb/xaga.dtbo" \
+          SYMVERS="$PWD/out/gki-device/Module.symvers" \
           IMAGES_OUT="$PWD/out/images" \
           NM=/usr/lib/llvm-22/bin/llvm-nm \
           MKBOOTIMG="$PWD/kernel/xaga/scripts/mkbootimg.py" \
