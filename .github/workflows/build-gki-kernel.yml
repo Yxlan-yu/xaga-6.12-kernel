@@ -50,7 +50,7 @@ jobs:
             build-essential bc bison flex libssl-dev libelf-dev \
             libdw-dev libdwarf-dev \
             python3 python3-pip lz4 cpio rsync kmod \
-            device-tree-compiler libclang1-19 libclang-19-dev \
+            device-tree-compiler erofs-utils libclang1-19 libclang-19-dev \
             curl wget xz-utils
 
       - name: Install LLVM ${{ env.CLANG_VER }}
@@ -192,6 +192,36 @@ jobs:
           done
           echo "module pool count: $(ls out/gki-device/vb-modules/*.ko 2>/dev/null | wc -l)"
 
+      - name: Pack flashable images (boot/vendor_boot/vendor_dlkm/dtbo)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          export CLANG=/usr/lib/llvm-22
+          # 1) 取 stock 壳输入（boot_a.img / gki_ramdisk.lz4 / vendor_ramdisk.lz4）
+          mkdir -p stock
+          gh release download stock-inputs-xaga-os2 --repo "$GITHUB_REPOSITORY" \
+            --dir stock --pattern '*.lz4' --pattern 'boot_a.img'
+          # 2) 解 v9 骨架（保留符号链接）
+          mkdir -p stock/vboot/stock_rd
+          ( cd stock/vboot/stock_rd && \
+            lz4 -dc ../../vendor_ramdisk.lz4 | cpio -idm --quiet )
+          echo "stock_rd: $(find stock/vboot/stock_rd | wc -l) entries"
+          ls -la stock/vboot/stock_rd/init
+          # 3) 打四个镜像（pack-all.sh 全链路：分层+符号闭包+vrt 复算+分区上限）
+          OUT="$PWD/out/gki-device" \
+          KERNEL_IMAGE="$PWD/out/gki-device/arch/arm64/boot/Image" \
+          BOOT_RAMDISK="$PWD/stock/gki_ramdisk.lz4" \
+          STOCK_VBOOT="$PWD/stock/vboot" \
+          DTB="$PWD/out/dtb/xiaomi_mt6895_common.dtb" \
+          DTBO="$PWD/out/dtb/xaga.dtbo" \
+          IMAGES_OUT="$PWD/out/images" \
+          NM=/usr/lib/llvm-22/bin/llvm-nm \
+          MKBOOTIMG="python3 kernel/xaga/scripts/mkbootimg.py" \
+          MKDTIMG="python3 kernel/xaga/scripts/mkdtimg.py" \
+            bash kernel/xaga/scripts/pack-all.sh
+          ls -la out/images/*.img
+
       - name: Pack artifacts
         run: |
           mkdir -p artifacts
@@ -214,6 +244,11 @@ jobs:
             cp out/gki-device/module-pool-audit.json artifacts/ 2>/dev/null || true
             cp out/gki-device/module-pool-manifest.json artifacts/ 2>/dev/null || true
           fi
+          # 可刷镜像（boot/vendor_boot/vendor_dlkm/dtbo）
+          cp out/images/boot.img artifacts/ 2>/dev/null || true
+          cp out/images/vendor_boot.img artifacts/ 2>/dev/null || true
+          cp out/images/vendor_dlkm.img artifacts/ 2>/dev/null || true
+          cp out/images/dtbo.img artifacts/ 2>/dev/null || true
           # vendor 构建日志（诊断失败目录用）
           [ -d logs/vendor ] && tar -czf artifacts/vendor-build-logs.tar.gz -C logs vendor || true
           (cd artifacts && sha256sum * > SHA256SUMS)
