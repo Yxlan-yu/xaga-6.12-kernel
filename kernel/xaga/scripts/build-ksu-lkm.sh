@@ -52,10 +52,14 @@ if ! grep -q "$PATCHMARK" "$MBF"; then
   trap 'mv -f "$MBF.xaga-ksu-bak" "$MBF"' EXIT
   cat >>"$MBF" <<'EOF'
 
-# XAGA-KSU-OUTDIR-PATCH: 6.12 树外模块用 src/ 指定源码时的 .c 规则（ddk 文档）
+# XAGA-KSU-OUTDIR-PATCH: 6.12 树外模块用 src/ 指定源码时的 .c/.S 规则（ddk 文档）
+# .c：来自内核 Makefile.build 内置规则的 src 变体
 $(obj)/%.o: $(src)/%.c $(recordmcount_source) FORCE
 	$(call if_changed_rule,cc_o_c)
 	$(call cmd,force_checksrc)
+# .S：KernelSU preinit/blob.S 用 .incbin 嵌入 runner.elf，树外时源码在 $(src)
+$(obj)/%.o: $(src)/%.S FORCE
+	$(call if_changed_rule,as_o_S)
 EOF
 fi
 
