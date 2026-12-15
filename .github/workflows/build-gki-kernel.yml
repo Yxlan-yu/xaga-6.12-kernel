@@ -241,16 +241,16 @@ jobs:
             -o /tmp/ksud && chmod +x /tmp/ksud
           /tmp/ksud --version || true
           # 3) 从纯净 boot.img 打补丁 → boot-kernelsu.img（vendor 分区不动）
-          cp out/images/boot.img out/images/boot-kernelsu.img
+          #    ksud 在 CI（非 Android）上用 -o 指定目录、--out-name 指定固定文件名；
+          #    目录必须已存在（out/images/ 由 pack 步骤创建），否则 write out failed。
+          cp out/images/boot.img out/images/boot-kernelsu-input.img
           /tmp/ksud boot-patch \
-            -b out/images/boot-kernelsu.img \
+            -b out/images/boot-kernelsu-input.img \
             -m "$KSU_KO" \
             --kmi android16-6.12 \
-            -o out/images/ksu-patched
-          # ksud 输出文件名可能是 patched_<name>，统一成 boot-kernelsu.img
-          PATCHED=$(find out/images/ksu-patched -type f -name '*.img' | head -1)
-          [ -n "$PATCHED" ] || { echo "ksud 未产出 patched img" >&2; exit 1; }
-          cp "$PATCHED" out/images/boot-kernelsu.img
+            -o out/images --out-name boot-kernelsu.img
+          [ -s out/images/boot-kernelsu.img ] || { echo "ksud 未产出 boot-kernelsu.img" >&2; exit 1; }
+          rm -f out/images/boot-kernelsu-input.img
           ls -la out/images/boot.img out/images/boot-kernelsu.img
           echo "纯净 boot 与 KSU boot 均已就绪（vendor 分区共用）"
 
